@@ -30,6 +30,10 @@ _Avoid_: Chequing account, savings account (as separate kinds)
 **Credit Card**:
 A Scotiabank credit card Account.
 
+**Statement**:
+One imported Scotiabank PDF: one Account over one statement period. Transactions only exist because a Statement brought them in; removing a Statement removes its transactions.
+_Avoid_: File, PDF, import
+
 ### Grouping
 
 **Category**:
@@ -55,3 +59,7 @@ _Avoid_: Default rule, built-in rule, system rule
 **Alert**:
 Something in the user's Spend that looks wrong or worth a look, such as a subscription price increase or a duplicate charge.
 _Avoid_: Finding, insight, anomaly
+
+**Handled**:
+An Alert the user has dealt with, either Dismissed (never shown again) or Accepted (a new price or a new recurring charge taken as normal, so it alerts again only if it changes again). A Handled Alert can be reopened.
+_Avoid_: Snoozed, acknowledged, archived

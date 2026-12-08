@@ -18,3 +18,13 @@ B (treemap) was picked. `index.html` now holds two ways to show Alerts on B:
 - **B2: Alerts panel**: an Alerts tab in the side panel, beside Breakdown.
 
 Both: Inspect opens the Alert's Category (and merchant) for that month; Dismiss hides it for good; a price increase can be accepted as the new price; handled Alerts can be shown again and undone; treemap blocks carry an alert badge. The A and C variants remain as `.dc.html` files and in git history.
+
+## Round 3
+
+B1 (Alert strip) was picked: Alerts are critical and should be resolved quickly. `index.html` is now the whole flow, not a variant switcher:
+
+- **Spend**: the treemap with the Alert strip on top, and a warning when a month's Statement is missing.
+- **Statements**: drop PDFs or choose them, see each one read and either added or skipped as a duplicate, a grid of loaded months per Account (missing months dashed), and a list of every Statement with Remove.
+- **Alerts**: Needs a look / Handled / All, filtered by type, grouped by month, with Reopen for Handled Alerts.
+
+The import only pretends to read PDFs: it takes the Account and month from the file name.
