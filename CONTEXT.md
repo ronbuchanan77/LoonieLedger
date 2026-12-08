@@ -22,8 +22,12 @@ _Avoid_: Dismissed (that is for Alerts), hidden, ignored, deleted
 Why a transaction is Excluded: Work expense, Paid back by someone else, Not mine, or Other.
 
 **Refund**:
-Money a merchant returns to the user for an earlier purchase. A Refund reduces Spend; it is not income.
+Money a merchant returns on a Credit Card for an earlier purchase. A Refund is matched to that purchase and reduces its Spend, in the purchase's month and Category. Money coming in on a Bank Account is never a Refund.
 _Avoid_: Credit, return, reversal
+
+**Cash Back**:
+A rewards credit on a Credit Card. It is money coming in, not a Refund, so it never reduces Spend.
+_Avoid_: Rewards refund
 
 ### Accounts
 
