@@ -14,6 +14,13 @@ _Avoid_: Debit, outflow, expense, withdrawal
 Money moving between two of the user's own Accounts, such as paying a Credit Card from a Bank Account. A Transfer is never Spend; transactions in the Transfer Category are left out of every Spend total.
 _Avoid_: Internal transfer, movement
 
+**Excluded**:
+A transaction the user has taken out of Spend for a stated reason, most often a work expense that will be reimbursed. It keeps its Category and Tags, is left out of every Spend total and every Alert, and can be put back at any time.
+_Avoid_: Dismissed (that is for Alerts), hidden, ignored, deleted
+
+**Exclusion Reason**:
+Why a transaction is Excluded: Work expense, Paid back by someone else, Not mine, or Other.
+
 **Refund**:
 Money a merchant returns to the user for an earlier purchase. A Refund reduces Spend; it is not income.
 _Avoid_: Credit, return, reversal
@@ -29,6 +36,13 @@ _Avoid_: Chequing account, savings account (as separate kinds)
 
 **Credit Card**:
 A Scotiabank credit card Account.
+
+**Statement**:
+One imported Scotiabank PDF: one Account over one statement period. Transactions only exist because a Statement brought them in; removing a Statement removes its transactions.
+_Avoid_: File, PDF, import
+
+**Statement Month**:
+The calendar month a Statement's period ends in. A card Statement for Nov 15 – Dec 14 is the December Statement.
 
 ### Grouping
 
@@ -55,3 +69,7 @@ _Avoid_: Default rule, built-in rule, system rule
 **Alert**:
 Something in the user's Spend that looks wrong or worth a look, such as a subscription price increase or a duplicate charge.
 _Avoid_: Finding, insight, anomaly
+
+**Handled**:
+An Alert the user has dealt with, either Dismissed (never shown again) or Accepted (a new price or a new recurring charge taken as normal, so it alerts again only if it changes again). A Handled Alert can be reopened.
+_Avoid_: Snoozed, acknowledged, archived

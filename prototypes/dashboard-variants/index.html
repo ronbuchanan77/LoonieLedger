@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LoonieTracker prototype</title>
+<meta name="claude:search" content="Clickable prototype of a personal spending tracker for Scotiabank statements, built on sample data. Move between a treemap Spend dashboard with an alert strip, a Statements page for importing PDFs and seeing which months and accounts are loaded, and an Alerts page for handling and reopening alerts. Looks like a Mac finance app mock-up.">
+<style>
+/* VOICE: plain product mock-up, a Mac app at work
+   IDEA: the chosen treemap dashboard plus the screens around it
+   PICTURE: treemap, statement coverage grid, alert list
+   COLOUR and TYPE: system font, warm light chrome, one colour per Category, orange for Alerts
+   LAYOUT: top bar with sections, page content below */
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fbfaf8;color:#1c1b1a;font:13px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible{outline:2px solid #0a64d8;outline-offset:2px}
+h1,h2,h3{margin:0}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.muted{color:#55524d}
+.row{display:flex;flex-wrap:wrap;gap:14px}
+.card{background:#fff;border:1px solid #e7e4df;border-radius:12px}
+.btn{border:1px solid #d6d2cb;background:#fff;border-radius:7px;padding:8px 12px;min-height:36px}
+.btn.pri{background:#1c1b1a;color:#fff;border-color:#1c1b1a;font-weight:600}
+.link{border:0;background:transparent;color:#0a5bc4;padding:6px 4px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;vertical-align:middle}
+.scroll{overflow:auto}
+.page{padding:20px clamp(14px,3vw,24px) 40px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:10px clamp(14px,3vw,24px);border-bottom:1px solid #e7e4df;background:#fff;position:sticky;top:0;z-index:5}
+.nav{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.nav button,.nav>span{border:0;background:transparent;padding:8px 12px;border-radius:7px;color:#55524d;min-height:36px;display:inline-flex;align-items:center}
+.nav button.on{background:#1c1b1a;color:#fff;font-weight:600}
+.nav>span{color:#a39e96}
+.n{background:#c2410c;color:#fff;border-radius:9px;padding:0 7px;font-size:11px;font-weight:700;margin-left:6px}
+.pill{border:1px solid #d6d2cb;border-radius:16px;padding:7px 13px;background:#fff;min-height:36px}
+.pill.on{background:#1c1b1a;color:#fff;border-color:#1c1b1a}
+.seg{display:flex;background:#eeebe6;border-radius:8px;padding:2px;width:fit-content;max-width:100%;overflow-x:auto}
+.seg button{border:0;border-radius:6px;padding:8px 14px;background:transparent;min-height:36px;white-space:nowrap}
+.seg button.on{background:#fff;font-weight:600}
+.kind{font-size:11px;font-weight:700;color:#9a3412;text-transform:uppercase;letter-spacing:.04em}
+.acard{background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}
+.acard .btn{padding:6px 10px}
+.strip>.acard{flex:0 0 min(320px,80vw);scroll-snap-align:start}
+/* treemap */
+.tm{position:relative;height:clamp(320px,52vh,480px);border-radius:10px;overflow:hidden;background:#eeebe6}
+.tile{position:absolute;border:2px solid #fbfaf8;border-radius:8px;color:#fff;text-align:left;padding:10px 12px;overflow:hidden;display:flex;flex-direction:column;gap:2px}
+.badge{position:absolute;top:8px;right:8px;background:#fff;color:#9a3412;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:700}
+.months{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px;align-items:end}
+.mo{height:100%;border:0;padding:0;background:transparent;display:flex;flex-direction:column;justify-content:flex-end;gap:4px}
+.prow{width:100%;display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:10px;align-items:center;border:0;border-radius:6px;padding:9px 8px;background:transparent;text-align:left}
+/* statements */
+.drop{border:2px dashed #c9c3b9;border-radius:14px;background:#fff;padding:28px 20px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.drop.over{border-color:#0a64d8;background:#eef4fd}
+.cov{display:grid;grid-template-columns:170px repeat(12,minmax(40px,1fr));gap:5px;min-width:720px}
+.cell{border:0;border-radius:7px;min-height:46px;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}
+.cell.have{background:#2f3a48;color:#fff}
+.cell.miss{background:#fff7ed;border:1.5px dashed #ea580c;color:#9a3412;font-weight:600}
+.cell.hl{outline:3px solid #0a64d8;outline-offset:1px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;color:#55524d;font-size:12px;font-weight:600;padding:9px 12px;background:#f7f6f4}
+td{padding:9px 12px;border-top:1px solid #f0ede8;vertical-align:middle}
+tr.hl td{background:#eef4fd}
+.res{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid #f0ede8}
+.res:first-child{border-top:0}
+.ico{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+.spin{width:18px;height:18px;border:2.5px solid #d6d2cb;border-top-color:#1c1b1a;border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+/* alerts page */
+.arow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 16px;border-top:1px solid #f0ede8}
+.arow:first-child{border-top:0}
+.arow.done .kind{color:#55524d}
+.ex{color:#55524d;text-decoration:line-through}
+.tag{display:inline-block;background:#eeebe6;color:#3d3a35;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:600}
+.reasons{display:flex;flex-wrap:wrap;gap:6px;padding:4px 8px 10px 28px}
+.reasons button{border:1px solid #d6d2cb;background:#fff;border-radius:14px;padding:6px 12px;min-height:34px}
+.chk{display:grid;grid-template-columns:28px 54px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 14px;border-top:1px solid #f0ede8}
+.chk input{width:20px;height:20px}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#55524d}
+.fld input,.fld select{font-size:16px;padding:7px 9px;border:1px solid #d6d2cb;border-radius:7px;background:#fff;color:#1c1b1a;min-height:40px}
+@media(max-width:600px){.arow{grid-template-columns:1fr}.hide-s{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="row" style="align-items:center;gap:16px">
+    <b style="font-size:15px">LoonieTracker</b>
+    <nav class="nav" aria-label="Sections" id="nav"></nav>
+  </div>
+  <div id="hdr-right" class="row" style="gap:4px"></div>
+</header>
+<div id="app">Loading prototype…</div>
+<input type="file" id="picker" accept="application/pdf,.pdf" multiple hidden>
+<script>
+{
+function buildData() {
+    var seed = 11;
+    var rnd = function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var dim = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    var cats = [
+      { id: 'housing', name: 'Housing', color: '#33507a' },
+      { id: 'groceries', name: 'Groceries', color: '#1f7a6e', base: 720, n: 6, m: ['Loblaws', 'Costco', 'No Frills', 'Farm Boy'], acct: 'Visa' },
+      { id: 'dining', name: 'Dining', color: '#c4532f', base: 360, n: 8, m: ['Tim Hortons', 'Starbucks', 'The Wren Bistro', 'Pizza Pizza', 'DoorDash'], acct: 'Visa' },
+      { id: 'utilities', name: 'Utilities', color: '#6f52a1' },
+      { id: 'transit', name: 'Transit', color: '#9a5f12', base: 220, n: 5, m: ['Presto', 'Petro-Canada', 'Uber'], acct: 'Visa' },
+      { id: 'shopping', name: 'Shopping', color: '#2f6fc0', base: 320, n: 4, m: ['Amazon.ca', 'Canadian Tire', 'Winners', 'IKEA'], acct: 'Visa' },
+      { id: 'subscriptions', name: 'Subscriptions', color: '#a33d6c' },
+      { id: 'health', name: 'Health', color: '#4f7d2c', base: 110, n: 2, m: ['Shoppers Drug Mart', 'Bayview Dental'], acct: 'Chequing' },
+      { id: 'travel', name: 'Travel', color: '#0d7590' },
+      { id: 'uncat', name: 'Uncategorized', color: '#5f6672', base: 70, n: 2, m: ['POS PURCHASE 4471', 'SQ *MARKET STALL', 'PAYPAL *8823'], acct: 'Chequing' },
+      { id: 'transfer', name: 'Transfer', color: '#8a8f98', excluded: true }
+    ];
+    var tx = [];
+    var add = function (m, day, merchant, cat, amt, acct) {
+      tx.push({ id: tx.length, m: m, day: day, merchant: merchant, cat: cat, amount: Math.round(amt * 100) / 100, acct: acct, date: months[m] + ' ' + day });
+    };
+    var factor = { dining: { 10: 1.5, 11: 1.2 }, shopping: { 10: 1.4, 11: 1.8 }, groceries: { 11: 1.25 } };
+    for (var m = 0; m < 12; m++) {
+      add(m, 1, 'Rent (Interac e-Transfer)', 'housing', 2100, 'Chequing');
+      add(m, 15, 'Square One Insurance', 'housing', 48.2, 'Chequing');
+      var winter = (m < 2 || m === 11) ? 1.45 : ((m >= 5 && m <= 7) ? 0.8 : 1);
+      add(m, 8, 'Hydro One', 'utilities', 95 * winter + rnd() * 12, 'Chequing');
+      add(m, 12, 'Enbridge Gas', 'utilities', (m < 3 || m > 9 ? 140 : 45) + rnd() * 15, 'Chequing');
+      add(m, 20, 'Rogers', 'utilities', 112.98, 'Chequing');
+      add(m, 3, 'Netflix', 'subscriptions', m >= 9 ? 18.99 : 16.49, 'Visa');
+      add(m, 9, 'Spotify', 'subscriptions', 11.99, 'Visa');
+      add(m, 22, 'iCloud+', 'subscriptions', 3.99, 'Visa');
+      add(m, 24, 'Scotia Visa payment', 'transfer', 1400 + rnd() * 900, 'Chequing');
+      cats.forEach(function (c) {
+        if (!c.n) return;
+        var f = (factor[c.id] && factor[c.id][m]) || 1;
+        var total = c.base * f * (0.85 + rnd() * 0.3);
+        for (var i = 0; i < c.n; i++) {
+          var acct = c.acct;
+          if (c.id === 'groceries' && rnd() < 0.3) acct = 'Chequing';
+          add(m, 1 + Math.floor(rnd() * (dim[m] - 1)), c.m[Math.floor(rnd() * c.m.length)], c.id, total / c.n * (0.5 + rnd()), acct);
+        }
+      });
+    }
+    add(2, 14, 'Air Canada', 'travel', 642.3, 'Visa'); add(2, 16, 'Airbnb', 'travel', 388, 'Visa');
+    add(6, 4, 'Air Canada', 'travel', 1284.6, 'Visa'); add(6, 6, 'Airbnb', 'travel', 912, 'Visa'); add(6, 9, 'Parks Canada', 'travel', 145, 'Visa');
+    add(9, 18, 'Uber', 'transit', 24.75, 'Visa'); add(9, 19, 'Uber', 'transit', 24.75, 'Visa');
+    add(10, 27, 'Best Buy', 'shopping', 1249.99, 'Visa');
+    tx.sort(function (a, b) { return (b.m - a.m) || (b.day - a.day); });
+    var catById = {}; cats.forEach(function (c) { catById[c.id] = c; });
+    var alerts = [
+      { id: 'a1', kind: 'Price increase', title: 'Netflix went up to $18.99', body: 'Was $16.49 until September (+15%).', cat: 'subscriptions', m: 9, merchant: 'Netflix' },
+      { id: 'a2', kind: 'Possible duplicate', title: 'Uber charged $24.75 twice', body: 'Oct 18 and Oct 19, same amount.', cat: 'transit', m: 9, merchant: 'Uber' },
+      { id: 'a3', kind: 'Category spike', title: 'Dining up sharply in November', body: 'Well above your 6-month average.', cat: 'dining', m: 10 },
+      { id: 'a4', kind: 'Unusual expense', title: 'Best Buy $1,249.99', body: 'Over 3× your typical Shopping purchase.', cat: 'shopping', m: 10, merchant: 'Best Buy' }
+    ];
+    return { months: months, cats: cats, catById: catById, tx: tx, alerts: alerts };
+}
+
+function isSpend(t) { return t.cat !== 'transfer'; }
+
+function money(n, cents) {
+    return '$' + n.toLocaleString('en-CA', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 });
+  }
+
+const D = buildData();
+const addTx = (m, day, merchant, cat, amount, acct) => { const t = { id: D.tx.length, m, day, merchant, cat, amount, acct, date: D.months[m] + ' ' + day }; D.tx.push(t); return t; };
+const toronto = [[9,6,'Air Canada','travel',612.40],[9,7,'Fairmont Royal York','travel',894.00],[9,7,'Uber','transit',38.20],[9,8,'The Keg Steakhouse','dining',142.50],[9,9,'Uber','transit',41.75]].map(r => addTx(r[0], r[1], r[2], r[3], r[4], 'Visa'));
+[[7,12,'WestJet','travel',418.60],[7,13,'Westin Calgary','travel',689.00],[7,14,'Calgary Airport Parking','transit',72.00],[7,14,"Caesar's Steak House",'dining',118.40]].forEach(r => addTx(r[0], r[1], r[2], r[3], r[4], 'Visa'));
+const linkedin = [0,1,2,3,4,5,6,7,8,9,10,11].map(m => addTx(m, 5, 'LinkedIn Premium', 'subscriptions', 39.99, 'Visa'));
+D.tx.sort((a, b) => (b.m - a.m) || (b.day - a.day));
+const REASONS = { work: 'Work expense', paid_back: 'Paid back by someone else', not_mine: 'Not mine', other: 'Other' };
+const RULE_EX = 'Rule: LINKEDIN → Exclude, Work expense';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sum = l => l.reduce((a, t) => a + t.amount, 0);
+const pl = (n, w) => n + ' ' + (w || 'transaction') + (n === 1 ? '' : 's');
+const ALL = [0,1,2,3,4,5,6,7,8,9,10,11];
+const SPEND = D.cats.filter(c => !c.excluded);
+const ACCTS = [{ id: 'Visa', name: 'Scotia Momentum Visa', type: 'Credit Card', last4: '4417', file: 'Momentum_Visa' }, { id: 'Chequing', name: 'Chequing', type: 'Bank Account', last4: '0921', file: 'Chequing' }];
+const acctName = id => ACCTS.find(a => a.id === id).name;
+const DIM = [31,28,31,30,31,30,31,31,30,31,30,31];
+// Card Statements run mid-month to mid-month and count in the month they end
+const period = (acct, m) => acct === 'Visa' ? `${m ? D.months[m - 1] : 'Dec'} 15 – ${D.months[m]} 14` : `${D.months[m]} 1 – ${D.months[m]} ${DIM[m]}`;
+const TODAY = 'Dec 8';
+// Alerts: the current four, plus older ones already handled
+const HIST = [
+  { id: 'h1', kind: 'Price increase', title: 'Spotify went up to $11.99', body: 'Was $10.99 until January.', cat: 'subscriptions', m: 1, merchant: 'Spotify' },
+  { id: 'h2', kind: 'New recurring charge', title: 'iCloud+ $3.99 every month', body: 'Seen three months in a row.', cat: 'subscriptions', m: 2, merchant: 'iCloud+' },
+  { id: 'h3', kind: 'Possible duplicate', title: 'Costco charged $86.40 twice', body: 'Apr 11 and Apr 12, same amount.', cat: 'groceries', m: 3, merchant: 'Costco' },
+  { id: 'h4', kind: 'Category spike', title: 'Travel well above usual in July', body: 'Summer trip.', cat: 'travel', m: 6 },
+  { id: 'h5', kind: 'Unusual expense', title: 'Air Canada $1,284.60', body: 'Over 3× your typical Travel purchase.', cat: 'travel', m: 6, merchant: 'Air Canada' }
+];
+const ALERTS = HIST.concat(D.alerts);
+const ACCEPT = { 'Price increase': ['OK, new price', 'New price accepted'], 'New recurring charge': ['Keep', 'Kept as recurring'] };
+const KINDS = ['Price increase', 'New recurring charge', 'Possible duplicate', 'Category spike', 'Unusual expense'];
+
+const loaded = {}; ACCTS.forEach(a => ALL.forEach(m => loaded[a.id + ':' + m] = { importedOn: m < 11 ? D.months[m + 1] + ' ' + (2 + m % 5) : 'Dec 4' }));
+delete loaded['Visa:7']; // August Visa statement not loaded yet
+
+const S = { page: 'spend',
+  sp: { range: '3m', cat: null, merch: null, month: null },
+  st: { h1: ['accepted', 'Feb 12'], h2: ['accepted', 'Mar 25'], h3: ['dismissed', 'Apr 30'], h4: ['dismissed', 'Jul 20'], h5: ['dismissed', 'Jul 20'] },
+  al: { tab: 'open', kind: 'all' },
+  imp: { queue: [], over: false, hl: null, confirm: null, review: null, tick: {} },
+  ex: {}, pick: null,
+  trip: { acct: 'Visa', from: '2026-08-11', to: '2026-08-16', tick: {} } };
+toronto.forEach(t => S.ex[t.id] = { reason: 'work', note: 'Toronto trip', by: 'you', on: 'Oct 14' });
+linkedin.forEach(t => S.ex[t.id] = { reason: 'work', note: '', by: 'rule', on: 'at import' });
+const counted = t => isSpend(t) && !S.ex[t.id];
+const stOf = a => (S.st[a.id] || ['open'])[0];
+const visible = () => D.tx.filter(t => loaded[t.acct + ':' + t.m]);
+const months = (range, month) => month !== null ? [month] : range === 'm' ? [11] : range === '3m' ? [9,10,11] : ALL;
+const prior = (range, month) => month !== null ? (month > 0 ? [month-1] : []) : range === 'm' ? [10] : range === '3m' ? [6,7,8] : [];
+const plabel = (range, month) => month !== null ? D.months[month] + ' 2026' : range === 'm' ? 'Dec 2026' : range === '3m' ? 'Oct–Dec 2026' : 'Jan–Dec 2026';
+const RANGES = [['m','This month'],['3m','Last 3 months'],['12m','Last 12 months']];
+
+function alertActions(a) {
+  const st = stOf(a);
+  if (st === 'open') return `<button class="btn" data-a="inspect" data-v="${a.id}">Inspect</button>${ACCEPT[a.kind] ? `<button class="btn" data-a="accept" data-v="${a.id}">${ACCEPT[a.kind][0]}</button>` : ''}<button class="btn" style="border:0;background:transparent" data-a="dismiss" data-v="${a.id}">Dismiss</button>`;
+  const on = S.st[a.id][1];
+  return `<span class="muted" style="align-self:center">${st === 'accepted' ? ACCEPT[a.kind][1] : 'Dismissed'} ${on}</span><button class="link" data-a="reopen" data-v="${a.id}">Reopen</button>`;
+}
+
+function txRow(t, opts) {
+  const e = S.ex[t.id], c = D.catById[t.cat];
+  const who = e ? (e.by === 'rule' ? RULE_EX : 'by you, ' + e.on) : '';
+  return `<div class="prow" style="align-items:start"><span class="dot" style="background:${c.color};margin-top:5px"></span>
+    <span><b style="font-weight:600">${opts && opts.merchant ? esc(t.merchant) + ' · ' : ''}${t.date}</b><br><span class="muted" style="font-size:12px">${acctName(t.acct)}${opts && opts.merchant ? ' · ' + c.name : ''}</span>
+      ${e ? `<br><span class="tag">Excluded · ${REASONS[e.reason]}${e.note ? ' · ' + esc(e.note) : ''}</span> <span class="muted" style="font-size:11px">${esc(who)}</span>` : ''}</span>
+    <span style="text-align:right"><span class="num ${e ? 'ex' : ''}" style="display:block;font-weight:600">${money(t.amount, true)}</span>
+      ${e ? `<button class="link" data-a="putback" data-v="${t.id}">Put back</button>` : `<button class="link" style="color:#55524d" data-a="expick" data-v="${t.id}">Exclude…</button>`}</span></div>
+    ${S.pick === t.id ? `<div class="reasons" role="group" aria-label="Why exclude it?"><span class="muted" style="align-self:center;font-size:12px">Why?</span>${Object.keys(REASONS).map(r => `<button data-a="exclude" data-v="${t.id}:${r}">${REASONS[r]}</button>`).join('')}<button class="link" data-a="excancel">Cancel</button></div>` : ''}`;
+}
+
+function layout(items, x, y, w, h, out) {
+  if (!items.length) return;
+  if (items.length === 1) { out.push({ it: items[0], x, y, w, h }); return; }
+  const total = items.reduce((a, i) => a + i.v, 0); let acc = 0, k = 0;
+  while (k < items.length - 1 && acc + items[k].v <= total / 2) { acc += items[k].v; k++; }
+  if (k === 0) { acc = items[0].v; k = 1; }
+  const f = acc / total, a = items.slice(0, k), b = items.slice(k);
+  if (w >= h) { layout(a, x, y, w*f, h, out); layout(b, x + w*f, y, w*(1-f), h, out); }
+  else { layout(a, x, y, w, h*f, out); layout(b, x, y + h*f, w, h*(1-f), out); }
+}
+
+function viewSpend() {
+  const s = S.sp, sp = visible().filter(counted);
+  const open = ALERTS.filter(a => stOf(a) === 'open');
+  const rm = months(s.range, s.month), pm = prior(s.range, s.month);
+  const inR = sp.filter(t => rm.includes(t.m)), inP = sp.filter(t => pm.includes(t.m));
+  const alertsIn = open.filter(a => rm.includes(a.m));
+  let items;
+  if (!s.cat) items = SPEND.map(c => { const l = inR.filter(t => t.cat === c.id); return { key: c.id, name: c.name, color: c.color, v: sum(l), n: l.length, prev: sum(inP.filter(t => t.cat === c.id)), alerts: alertsIn.filter(a => a.cat === c.id).length }; });
+  else { const by = {};
+    inR.filter(t => t.cat === s.cat).forEach(t => { const m = by[t.merchant] || (by[t.merchant] = { key: t.merchant, name: t.merchant, color: D.catById[s.cat].color, v: 0, n: 0, prev: 0, alerts: 0 }); m.v += t.amount; m.n++; });
+    inP.filter(t => t.cat === s.cat && by[t.merchant]).forEach(t => by[t.merchant].prev += t.amount);
+    alertsIn.forEach(a => { if (a.cat === s.cat && a.merchant && by[a.merchant]) by[a.merchant].alerts++; });
+    items = Object.values(by); }
+  items = items.filter(i => i.v > 0).sort((a, b) => b.v - a.v);
+  const tot = items.reduce((a, i) => a + i.v, 0) || 1, W = innerWidth > 700 ? 160 : 100, rects = []; layout(items, 0, 0, W, 100, rects);
+  const tiles = rects.map(r => { const i = r.it, area = (r.w/W)*(r.h/100), dim = s.cat && s.merch && s.merch !== i.key;
+    return `<button class="tile" data-a="tile" data-v="${esc(i.key)}" aria-label="${esc(i.name)}, ${money(i.v)}" style="left:${r.x/W*100}%;top:${r.y}%;width:${r.w/W*100}%;height:${r.h}%;background:${i.color};opacity:${dim ? .45 : s.cat ? .6 + .4*(i.v/items[0].v) : 1}">
+      ${area > .03 ? `<span style="font-weight:700;font-size:14px;padding-right:64px">${esc(i.name)}</span><span class="num" style="font-size:20px;font-weight:600">${money(i.v)}</span><span style="font-size:12px;opacity:.9">${Math.round(i.v/tot*100)}% · ${pl(i.n)}</span>` : area > .008 ? `<span style="font-weight:600;font-size:11px">${esc(i.name)}</span>` : ''}
+      ${i.alerts && area > .02 ? `<span class="badge">${pl(i.alerts, 'alert')}</span>` : ''}</button>`; }).join('');
+  let title, sub, prow;
+  if (s.cat && s.merch) { const all = visible().filter(t => isSpend(t) && rm.includes(t.m) && t.cat === s.cat && t.merchant === s.merch), l = all.filter(counted);
+    title = s.merch; sub = `${pl(l.length)} · ${money(sum(l), true)}${all.length > l.length ? ` · ${all.length - l.length} Excluded` : ''}`;
+    prow = '<div class="muted" style="font-size:12px;padding:6px 8px">Not your own spending, like a work expense? Tap Exclude.</div>' + all.map(t => txRow(t)).join('');
+  } else { title = s.cat ? 'Merchants' : 'Categories'; sub = 'Compared with the period before';
+    prow = items.map(i => { const p = i.prev ? Math.round((i.v/i.prev - 1)*100) : null;
+      return `<button class="prow" data-a="tile" data-v="${esc(i.key)}"><span class="dot" style="background:${i.color}"></span><span><span style="display:block;font-weight:600">${esc(i.name)}</span><span class="muted" style="font-size:12px">${pl(i.n)} · ${Math.round(i.v/tot*100)}%</span></span>
+      <span style="text-align:right"><span class="num" style="display:block;font-weight:600">${money(i.v)}</span><span style="font-size:12px;color:${p !== null && p > 15 ? '#b4410e' : '#55524d'}">${p === null ? (pm.length ? 'new' : '') : (p >= 0 ? '+' : '') + p + '% vs before'}</span></span></button>`; }).join(''); }
+  const mt = ALL.map(m => sum(sp.filter(t => t.m === m && (!s.cat || t.cat === s.cat)))), maxM = Math.max(...mt) || 1;
+  const gaps = ACCTS.flatMap(a => ALL.filter(m => !loaded[a.id + ':' + m]).map(m => D.months[m] + ' ' + a.name));
+  return `<div class="page row" style="gap:20px">
+    <section style="flex:999 1 520px;display:flex;flex-direction:column;gap:12px">
+      ${gaps.length ? `<div class="row" style="align-items:center;gap:8px;background:#fff;border:1px solid #e7e4df;border-radius:10px;padding:8px 12px"><span class="dot" style="background:#ea580c;border-radius:50%"></span><span>Missing a Statement: ${esc(gaps.join(', '))}. Totals for that month are incomplete.</span><button class="link" data-a="go" data-v="statements">Go to Statements</button></div>` : ''}
+      <div style="display:flex;flex-direction:column;gap:8px;padding-bottom:8px;border-bottom:1px solid #e7e4df">
+        <div class="row" style="align-items:center;justify-content:space-between"><h2 style="font-size:15px">${open.length ? 'Needs a look · ' + open.length : 'Nothing needs a look'}</h2><button class="link" data-a="go" data-v="alerts">All Alerts ›</button></div>
+        ${open.length ? `<div class="strip">${open.map(a => `<div class="acard"><div class="kind">${a.kind} · ${D.months[a.m]}</div><div style="font-weight:600">${esc(a.title)}</div><div class="muted" style="font-size:12px">${esc(a.body)}</div><div class="row" style="gap:6px;margin-top:auto;padding-top:8px">${alertActions(a)}</div></div>`).join('')}</div>` : '<div class="muted">You are all caught up. Handled Alerts are on the Alerts page.</div>'}
+      </div>
+      <div class="row" style="align-items:baseline;gap:10px">
+        <button data-a="top" style="border:0;background:transparent;padding:0;font-size:22px;font-weight:700;color:${s.cat ? '#0a5bc4' : '#1c1b1a'}">All Spend</button>
+        ${s.cat ? `<span aria-hidden="true" style="font-size:22px;color:#9b968f">›</span><span style="font-size:22px;font-weight:700">${D.catById[s.cat].name}</span>` : ''}
+        <span class="muted" style="font-size:15px">${money(tot)} · ${plabel(s.range, s.month)}</span>
+        ${(() => { const x = visible().filter(t => isSpend(t) && S.ex[t.id] && rm.includes(t.m) && (!s.cat || t.cat === s.cat) && (!s.merch || t.merchant === s.merch)); return x.length ? `<button class="link" data-a="go" data-v="excluded">${money(sum(x))} Excluded (${pl(x.length)}) ›</button>` : ''; })()}</div>
+      <div class="tm">${tiles}</div>
+      <div class="card" style="padding:12px 14px">
+        <div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;margin-bottom:8px" class="muted"><span>Month by month: tap one to look at just that month</span><span>${s.cat ? D.catById[s.cat].name + ' only' : 'All Spend'}</span></div>
+        <div class="months" style="height:92px">${ALL.map(m => { const on = rm.includes(m); return `<button class="mo" data-a="month" data-v="${m}" aria-label="${D.months[m]}: ${money(mt[m])}"><span style="display:block;height:${Math.max(3, mt[m]/maxM*80)}%;background:${on ? (s.cat ? D.catById[s.cat].color : '#1c1b1a') : '#d6d2cb'};border-radius:3px"></span><span style="font-size:11px;text-align:center;font-weight:${on ? 700 : 400}">${D.months[m]}</span></button>`; }).join('')}</div>
+      </div>
+    </section>
+    <aside class="card" style="flex:1 1 280px;display:flex;flex-direction:column;max-height:760px;align-self:flex-start">
+      <div style="padding:14px 16px;border-bottom:1px solid #efece7"><h2 style="font-size:15px">${esc(title)}</h2><div class="muted" style="margin-top:2px">${sub}</div></div>
+      <div class="scroll" style="padding:6px 8px">${prow}</div>
+    </aside></div>`;
+}
+
+function viewStatements() {
+  const I = S.imp, vis = visible();
+  const list = [];
+  ACCTS.forEach(a => ALL.forEach(m => { const L = loaded[a.id + ':' + m]; if (L) { const tx = vis.filter(t => t.acct === a.id && t.m === m);
+    list.push({ key: a.id + ':' + m, a, m, file: `Scotia_${a.file}_2026-${String(m + 1).padStart(2, '0')}.pdf`, n: tx.length, spend: sum(tx.filter(counted)), on: L.importedOn }); } }));
+  list.sort((x, y) => (y.m - x.m) || x.a.name.localeCompare(y.a.name));
+  const missing = ACCTS.flatMap(a => ALL.filter(m => !loaded[a.id + ':' + m]).map(m => ({ a, m })));
+  const busy = I.queue.some(q => q.state === 'reading');
+  return `<div class="page" style="display:flex;flex-direction:column;gap:18px;max-width:1240px;margin:0 auto">
+    <div class="row" style="align-items:flex-end;justify-content:space-between">
+      <div><h1 style="font-size:22px">Statements</h1><div class="muted" style="margin-top:4px">${list.length} Statements across ${ACCTS.length} Accounts. ${missing.length ? `<b style="color:#9a3412">${pl(missing.length, 'month')} missing.</b>` : 'No gaps.'}</div></div>
+    </div>
+    <div class="drop${I.over ? ' over' : ''}" id="drop">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#55524d" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 17v-6"/><path d="M9.5 13.5 12 11l2.5 2.5"/></svg>
+      <div style="font-size:16px;font-weight:600">Drop Scotiabank PDF statements here</div>
+      <div class="muted">Chequing, savings or credit card. As many at once as you like. The same Statement twice is skipped automatically.</div>
+      <div class="row" style="justify-content:center;gap:8px;margin-top:4px"><button class="btn pri" data-a="pick">Choose PDFs…</button><button class="btn" data-a="sample">Try two sample Statements</button></div>
+      <div class="muted" style="font-size:12px">On the Mac: drag PDFs anywhere onto the window, or File › Import Statements (⌘I).</div>
+    </div>
+    ${I.queue.length ? `<section class="card" style="overflow:hidden">
+      <div class="row" style="align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #efece7"><h2 style="font-size:15px">${busy ? 'Reading Statements…' : 'Import finished'}</h2>${busy ? '' : '<button class="link" data-a="clearq">Clear</button>'}</div>
+      ${I.queue.map(q => `<div class="res">
+        ${q.state === 'reading' ? '<span class="spin" aria-label="Reading"></span>' : `<span class="ico" style="background:${q.state === 'added' ? '#e6f0fb' : q.state === 'skipped' ? '#f0ede8' : '#fdecea'};color:${q.state === 'added' ? '#0a5bc4' : q.state === 'skipped' ? '#55524d' : '#b42318'}" aria-hidden="true">${q.state === 'added' ? '+' : q.state === 'skipped' ? '=' : '!'}</span>`}
+        <div><div style="font-weight:600;overflow-wrap:anywhere">${esc(q.name)}</div><div class="muted">${q.state === 'reading' ? 'Reading pages, matching columns, checking for duplicates…' : esc(q.msg)}</div></div>
+        <div>${q.state === 'added' ? `<button class="link" data-a="review" data-v="${q.key}">Review</button><button class="link" data-a="hl" data-v="${q.key}">Show</button>${q.uncat ? `<button class="link" data-a="uncat" data-v="${q.m}">${q.uncat} Uncategorized</button>` : ''}` : ''}</div></div>`).join('')}
+    </section>` : ''}
+    ${I.review ? (() => { const [ac, mm] = I.review.split(':'), m = +mm, tx = vis.filter(t => t.acct === ac && t.m === m && isSpend(t)), n = Object.keys(I.tick).filter(id => I.tick[id]).length;
+      return `<section class="card" style="overflow:hidden;border-color:#c9c3b9">
+      <div style="padding:14px;border-bottom:1px solid #efece7"><h2 style="font-size:15px">Review ${pl(tx.length, 'new transaction')}: ${acctName(ac)}, ${D.months[m]} 2026</h2>
+        <div class="muted" style="margin-top:3px">Tick anything that isn't your own spending, such as work expenses you'll be paid back for. Ticked ones are Excluded before they reach the dashboard.</div></div>
+      <div class="scroll" style="max-height:380px">${tx.map(t => { const e = S.ex[t.id]; return `<label class="chk"><input type="checkbox" data-t="${t.id}"${e || I.tick[t.id] ? ' checked' : ''}${e ? ' disabled' : ''}>
+        <span class="muted num">${t.date}</span><span><b style="font-weight:600">${esc(t.merchant)}</b> <span class="muted" style="font-size:12px">${D.catById[t.cat].name}</span>${e ? `<br><span class="tag">Excluded · ${e.by === 'rule' ? esc(RULE_EX) : REASONS[e.reason]}</span>` : ''}</span><span class="num">${money(t.amount, true)}</span></label>`; }).join('')}</div>
+      <div class="row" style="align-items:flex-end;gap:10px;padding:12px 14px;border-top:1px solid #efece7;background:#faf9f7">
+        <label class="fld">Reason<select id="rv-reason">${Object.keys(REASONS).map(r => `<option value="${r}">${REASONS[r]}</option>`).join('')}</select></label>
+        <label class="fld" style="flex:1 1 180px">Note (optional)<input id="rv-note" placeholder="e.g. Calgary trip" value="${esc(I.note || '')}"></label>
+        <button class="btn pri" data-a="rvapply"${n ? '' : ' disabled'}>Exclude ${n || ''} ticked</button><button class="btn" data-a="rvdone">Done</button></div>
+      </section>`; })() : ''}
+    <section class="card" style="padding:14px 16px">
+      <h2 style="font-size:15px">What's loaded</h2><div class="muted" style="margin:2px 0 12px">One square per Account per month. Card Statements count in the month they end (Nov 15 – Dec 14 is December). Dashed squares are missing: tap one to import it.</div>
+      <div class="scroll"><div class="cov"><span></span>${ALL.map(m => `<span class="muted" style="text-align:center;font-size:12px;font-weight:600">${D.months[m]}</span>`).join('')}
+        ${ACCTS.map(a => `<div style="display:flex;flex-direction:column;justify-content:center"><b>${a.name}</b><span class="muted" style="font-size:12px">${a.type} ·· ${a.last4}</span></div>
+          ${ALL.map(m => { const k = a.id + ':' + m, have = !!loaded[k], n = have ? vis.filter(t => t.acct === a.id && t.m === m).length : 0;
+            return have ? `<button class="cell have${I.hl === k ? ' hl' : ''}" data-a="hl" data-v="${k}" aria-label="${a.name}, ${D.months[m]}: loaded, ${pl(n)}"><b>${n}</b><span style="font-size:10px;opacity:.8">txns</span></button>`
+              : `<button class="cell miss" data-a="pick" aria-label="${a.name}, ${D.months[m]}: missing. Import it.">Missing</button>`; }).join('')}`).join('')}
+      </div></div>
+    </section>
+    <section class="card" style="overflow:hidden">
+      <div style="padding:14px 16px"><h2 style="font-size:15px">All Statements</h2></div>
+      <div class="scroll" style="max-height:440px"><table style="min-width:680px"><thead><tr><th>Account</th><th>Period</th><th>File</th><th style="text-align:right">Transactions</th><th style="text-align:right">Spend</th><th>Imported</th><th></th></tr></thead><tbody>
+      ${list.map(r => `<tr id="st-${r.key.replace(':', '-')}" class="${I.hl === r.key ? 'hl' : ''}"><td><b style="font-weight:600">${r.a.name}</b></td><td class="num">${period(r.a.id, r.m)}</td><td class="muted" style="font-size:12px;overflow-wrap:anywhere">${r.file}</td><td class="num" style="text-align:right">${r.n}</td><td class="num" style="text-align:right">${money(r.spend)}</td><td class="muted num">${r.on}</td>
+        <td style="text-align:right;white-space:nowrap">${I.confirm === r.key ? `<span class="muted">Remove its ${r.n} transactions?</span> <button class="btn" style="border-color:#b42318;color:#b42318" data-a="remove" data-v="${r.key}">Remove</button> <button class="link" data-a="cancel">Cancel</button>` : `<button class="link" style="color:#55524d" data-a="askremove" data-v="${r.key}">Remove…</button>`}</td></tr>`).join('')}
+      </tbody></table></div>
+    </section>
+  </div>`;
+}
+
+function viewAlerts() {
+  const A = S.al, open = ALERTS.filter(a => stOf(a) === 'open'), done = ALERTS.filter(a => stOf(a) !== 'open');
+  let list = A.tab === 'open' ? open : A.tab === 'handled' ? done : ALERTS;
+  if (A.kind !== 'all') list = list.filter(a => a.kind === A.kind);
+  list = list.slice().sort((x, y) => y.m - x.m);
+  const groups = [...new Set(list.map(a => a.m))];
+  return `<div class="page" style="display:flex;flex-direction:column;gap:16px;max-width:1000px;margin:0 auto">
+    <div><h1 style="font-size:22px">Alerts</h1><div class="muted" style="margin-top:4px">The last 12 months. Dismissed Alerts never come back when you import more Statements. Reopen one to put it back in Needs a look.</div></div>
+    <div class="seg" role="group" aria-label="Show">${[['open', `Needs a look · ${open.length}`], ['handled', `Handled · ${done.length}`], ['all', 'All']].map(o => `<button class="${A.tab === o[0] ? 'on' : ''}" data-a="altab" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>
+    <div class="row" role="group" aria-label="Type" style="gap:6px">${[['all', 'All types']].concat(KINDS.map(k => [k, k])).map(o => `<button class="pill ${A.kind === o[0] ? 'on' : ''}" data-a="alkind" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>
+    ${list.length ? groups.map(m => `<section><h2 style="font-size:13px;color:#55524d;margin:6px 0 8px">${D.months[m]} 2026</h2><div class="card">${list.filter(a => a.m === m).map(a => `<div class="arow${stOf(a) !== 'open' ? ' done' : ''}">
+        <div><div class="kind">${a.kind} · ${D.catById[a.cat].name}</div><div style="font-weight:600;margin-top:2px">${esc(a.title)}</div><div class="muted" style="font-size:12px">${esc(a.body)}</div></div>
+        <div class="row" style="gap:6px;align-items:center;justify-content:flex-end">${alertActions(a)}${stOf(a) !== 'open' ? `<button class="link hide-s" data-a="inspect" data-v="${a.id}">Inspect</button>` : ''}</div></div>`).join('')}</div></section>`).join('')
+      : `<div class="card muted" style="padding:24px;text-align:center">${A.tab === 'open' ? 'Nothing needs a look. Nicely done.' : 'No Alerts match.'}</div>`}
+  </div>`;
+}
+
+function viewExcluded() {
+  const vis = visible().filter(isSpend), ex = vis.filter(t => S.ex[t.id]).sort((a, b) => (b.m - a.m) || (b.day - a.day)), T = S.trip;
+  const key = d => { const p = d.split('-'); return (+p[1] - 1) * 100 + +p[2]; };
+  const lo = key(T.from), hi = key(T.to), inTrip = vis.filter(t => t.acct === T.acct && t.m * 100 + t.day >= lo && t.m * 100 + t.day <= hi).sort((a, b) => (a.m - b.m) || (a.day - b.day));
+  const nt = inTrip.filter(t => T.tick[t.id] && !S.ex[t.id]).length;
+  const byReason = Object.keys(REASONS).map(r => ({ r, l: ex.filter(t => S.ex[t.id].reason === r) })).filter(x => x.l.length);
+  const ms = [...new Set(ex.map(t => t.m))];
+  return `<div class="page" style="display:flex;flex-direction:column;gap:16px;max-width:1000px;margin:0 auto">
+    <div><h1 style="font-size:22px">Excluded</h1><div class="muted" style="margin-top:4px">Transactions that aren't your own spending, such as work expenses you get paid back for. They are left out of Spend and Alerts. Put any back at any time.</div></div>
+    <div class="row" style="gap:10px">${byReason.map(x => `<div class="card" style="padding:12px 16px;flex:1 1 180px"><div class="muted" style="font-weight:600">${REASONS[x.r]}</div><div class="num" style="font-size:24px;font-weight:700">${money(sum(x.l))}</div><div class="muted">${pl(x.l.length)} in 2026</div></div>`).join('') || '<div class="muted">Nothing Excluded yet.</div>'}</div>
+    <section class="card" style="overflow:hidden">
+      <div style="padding:14px 16px;border-bottom:1px solid #efece7"><h2 style="font-size:15px">Mark a work trip</h2><div class="muted" style="margin-top:3px">Pick the card and the dates, tick what was work, and Exclude them together.</div>
+        <div class="row" style="gap:10px;margin-top:10px;align-items:flex-end">
+          <label class="fld">Account<select data-f="acct">${ACCTS.map(a => `<option value="${a.id}"${a.id === T.acct ? ' selected' : ''}>${a.name}</option>`).join('')}</select></label>
+          <label class="fld">From<input type="date" data-f="from" value="${T.from}" min="2026-01-01" max="2026-12-31"></label>
+          <label class="fld">To<input type="date" data-f="to" value="${T.to}" min="2026-01-01" max="2026-12-31"></label>
+          <label class="fld" style="flex:1 1 160px">Trip name<input id="trip-note" placeholder="e.g. Calgary trip" value="${esc(T.note || '')}"></label>
+        </div></div>
+      ${inTrip.length ? inTrip.map(t => { const e = S.ex[t.id]; return `<label class="chk"><input type="checkbox" data-trip="${t.id}"${e || T.tick[t.id] ? ' checked' : ''}${e ? ' disabled' : ''}><span class="muted num">${t.date}</span>
+        <span><b style="font-weight:600">${esc(t.merchant)}</b> <span class="muted" style="font-size:12px">${D.catById[t.cat].name}</span>${e ? ` <span class="tag">Already Excluded</span>` : ''}</span><span class="num">${money(t.amount, true)}</span></label>`; }).join('')
+        : `<div class="muted" style="padding:14px 16px">No transactions on ${acctName(T.acct)} in those dates${loaded[T.acct + ':' + Math.floor(lo / 100)] ? '' : ' (that month’s Statement isn’t loaded yet)'}.</div>`}
+      <div class="row" style="padding:12px 14px;border-top:1px solid #efece7;background:#faf9f7;align-items:center;justify-content:space-between"><span class="muted">${nt ? pl(nt) + ' ticked · ' + money(sum(inTrip.filter(t => T.tick[t.id] && !S.ex[t.id])), true) : 'Tick the work transactions above.'}</span>
+        <button class="btn pri" data-a="tripapply"${nt ? '' : ' disabled'}>Exclude ${nt || ''} as Work expense</button></div>
+    </section>
+    ${ms.map(m => `<section><h2 style="font-size:13px;color:#55524d;margin:6px 0 8px">${D.months[m]} 2026 · ${money(sum(ex.filter(t => t.m === m)), true)}</h2><div class="card" style="padding:4px 8px">${ex.filter(t => t.m === m).map(t => txRow(t, { merchant: true })).join('')}</div></section>`).join('')}
+  </div>`;
+}
+
+const app = document.getElementById('app'), nav = document.getElementById('nav'), right = document.getElementById('hdr-right'), picker = document.getElementById('picker');
+function render() {
+  const open = ALERTS.filter(a => stOf(a) === 'open').length;
+  nav.innerHTML = [['spend', 'Spend'], ['statements', 'Statements'], ['alerts', 'Alerts'], ['excluded', 'Excluded']].map(p => `<button class="${S.page === p[0] ? 'on' : ''}" data-a="go" data-v="${p[0]}">${p[1]}${p[0] === 'alerts' && open ? `<span class="n">${open}</span>` : ''}</button>`).join('') + '<span>Transactions</span><span>Rules</span>';
+  right.innerHTML = S.page === 'spend' ? RANGES.map(o => `<button class="pill ${o[0] === S.sp.range && S.sp.month === null ? 'on' : ''}" data-a="range" data-v="${o[0]}">${o[1]}</button>`).join('') : S.page === 'statements' ? '' : '';
+  app.innerHTML = S.page === 'statements' ? viewStatements() : S.page === 'alerts' ? viewAlerts() : S.page === 'excluded' ? viewExcluded() : viewSpend();
+  bindDrop();
+}
+function go(p) { S.page = p; if (location.hash.slice(1) !== p) location.hash = p; scrollTo(0, 0); }
+function bindDrop() {
+  const d = document.getElementById('drop'); if (!d) return;
+  d.addEventListener('dragover', e => { e.preventDefault(); if (!S.imp.over) { S.imp.over = true; d.classList.add('over'); } });
+  d.addEventListener('dragleave', () => { S.imp.over = false; d.classList.remove('over'); });
+  d.addEventListener('drop', e => { e.preventDefault(); S.imp.over = false; importFiles([...e.dataTransfer.files].map(f => f.name)); });
+}
+// Prototype only: pretends to read each PDF. It looks for an account and a yyyy-mm in the file name, otherwise fills the first gap.
+function importFiles(names) {
+  if (!names.length) return;
+  names.forEach((name, i) => {
+    const q = { name, state: 'reading' }; S.imp.queue.push(q);
+    setTimeout(() => {
+      const low = name.toLowerCase(), mm = low.match(/2026[-_ ]?(\d{2})/);
+      let acct = /visa|momentum|credit/.test(low) ? 'Visa' : /cheq|chq|bank|sav/.test(low) ? 'Chequing' : null, m = mm ? +mm[1] - 1 : null;
+      if (!/\.pdf$/.test(low)) { q.state = 'error'; q.msg = 'Not a PDF, so nothing was imported.'; }
+      else {
+        if (acct === null || m === null || m < 0 || m > 11) { const gap = ACCTS.flatMap(a => ALL.filter(x => !loaded[a.id + ':' + x]).map(x => [a.id, x]))[0]; if (gap) { acct = acct || gap[0]; m = m === null ? gap[1] : m; } else { acct = acct || 'Chequing'; m = m === null ? 10 : m; } }
+        const k = acct + ':' + m, n = D.tx.filter(t => t.acct === acct && t.m === m).length;
+        if (loaded[k]) { q.state = 'skipped'; q.msg = `${acctName(acct)}, ${D.months[m]} 2026 is already loaded. All ${n} transactions were duplicates, so none were added.`; }
+        else { loaded[k] = { importedOn: TODAY }; const tx = D.tx.filter(t => t.acct === acct && t.m === m);
+          q.state = 'added'; q.key = k; q.m = m; q.uncat = tx.filter(t => t.cat === 'uncat').length; if (!S.imp.review) { S.imp.review = k; S.imp.tick = {}; }
+          q.msg = `${acctName(acct)}, ${period(acct, m)} 2026 · ${pl(n)} added · ${money(sum(tx.filter(counted)))} Spend. Rules sorted them into Categories${tx.some(t => S.ex[t.id]) ? ' and Excluded ' + tx.filter(t => S.ex[t.id]).length + ' (LinkedIn, a work expense)' : ''}.`; }
+      }
+      render();
+    }, 900 + i * 700);
+  });
+  render();
+}
+const toggle = (o, k, v) => { o[k] = o[k] === v ? null : v; };
+document.addEventListener('click', e => {
+  const el = e.target.closest('button[data-a]'); if (!el) return;
+  const a = el.dataset.a, v = el.dataset.v, P = S.sp, I = S.imp;
+  if (a === 'go') go(v);
+  else if (a === 'range') { P.range = v; P.month = null; P.merch = null; }
+  else if (a === 'top') { P.cat = null; P.merch = null; }
+  else if (a === 'tile') { if (!P.cat) { P.cat = v; P.merch = null; } else toggle(P, 'merch', v); }
+  else if (a === 'month') { toggle(P, 'month', +v); P.merch = null; }
+  else if (a === 'inspect') { const al = ALERTS.find(x => x.id === v); P.cat = al.cat; P.merch = al.merchant || null; P.month = al.m; go('spend'); }
+  else if (a === 'accept') S.st[v] = ['accepted', TODAY];
+  else if (a === 'dismiss') S.st[v] = ['dismissed', TODAY];
+  else if (a === 'reopen') delete S.st[v];
+  else if (a === 'altab') S.al.tab = v;
+  else if (a === 'alkind') S.al.kind = v;
+  else if (a === 'pick') { picker.value = ''; picker.click(); return; }
+  else if (a === 'sample') { importFiles(['Scotia_Momentum_Visa_2026-08.pdf', 'Scotia_Chequing_2026-11.pdf']); return; }
+  else if (a === 'clearq') I.queue = [];
+  else if (a === 'hl') { I.hl = v; render(); const r = document.getElementById('st-' + v.replace(':', '-')); if (r) r.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  else if (a === 'uncat') { P.cat = 'uncat'; P.merch = null; P.month = +v; go('spend'); }
+  else if (a === 'askremove') I.confirm = v;
+  else if (a === 'cancel') I.confirm = null;
+  else if (a === 'remove') { delete loaded[v]; I.confirm = null; if (I.hl === v) I.hl = null; if (I.review === v) I.review = null; }
+  else if (a === 'expick') S.pick = +v;
+  else if (a === 'excancel') S.pick = null;
+  else if (a === 'exclude') { const p = v.split(':'); S.ex[p[0]] = { reason: p[1], note: '', by: 'you', on: TODAY }; S.pick = null; }
+  else if (a === 'putback') delete S.ex[v];
+  else if (a === 'review') { I.review = v; I.tick = {}; }
+  else if (a === 'rvdone') { I.review = null; I.tick = {}; }
+  else if (a === 'rvapply') { const r = document.getElementById('rv-reason').value, note = document.getElementById('rv-note').value.trim(); Object.keys(I.tick).forEach(id => { if (I.tick[id]) S.ex[id] = { reason: r, note, by: 'you', on: TODAY }; }); I.tick = {}; }
+  else if (a === 'tripapply') { const note = document.getElementById('trip-note').value.trim(); Object.keys(S.trip.tick).forEach(id => { if (S.trip.tick[id] && !S.ex[id]) S.ex[id] = { reason: 'work', note, by: 'you', on: TODAY }; }); S.trip.tick = {}; }
+  render();
+});
+picker.addEventListener('change', () => importFiles([...picker.files].map(f => f.name)));
+document.addEventListener('input', e => {
+  if (e.target.id === 'rv-note') S.imp.note = e.target.value;
+  if (e.target.id === 'trip-note') S.trip.note = e.target.value;
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset.t) { S.imp.tick[el.dataset.t] = el.checked; render(); }
+  else if (el.dataset.trip) { S.trip.tick[el.dataset.trip] = el.checked; render(); }
+  else if (el.dataset.f) { S.trip[el.dataset.f] = el.value; S.trip.tick = {}; render(); }
+});
+const fromHash = () => { const h = location.hash.slice(1); if (['spend', 'statements', 'alerts', 'excluded'].includes(h)) S.page = h; };
+addEventListener('hashchange', () => { fromHash(); render(); });
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 150); });
+fromHash(); render();
+}
+</script>
+</body>
+</html>
