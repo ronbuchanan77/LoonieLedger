@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LoonieTracker – C: Category by month heatmap</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#f3f5f8}
+a{color:#0a5bc4}a:hover{color:#08408a}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #f3f5f8; color: #16202c; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; padding: 22px 26px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+
+  <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px">
+    <div>
+      <div style="font-size: 12px; font-weight: 600; color: #4a5768; text-transform: uppercase; letter-spacing: .05em">LoonieTracker · 2026</div>
+      <h1 style="margin: 2px 0 0; font-size: 24px">Your year of Spend: {{yearTotal}}</h1>
+      <div style="color: #4a5768; margin-top: 4px">Rows are Categories, columns are months. Click any square, row or month.</div>
+    </div>
+    <div role="group" aria-label="Shade squares by" style="display: flex; align-items: center; gap: 8px">
+      <span style="color: #4a5768">Shade by</span>
+      <div style="display: flex; background: #e2e7ee; border-radius: 8px; padding: 2px">
+        <sc-for list="{{modes}}" as="r" hint-placeholder-count="2">
+          <button type="button" onClick="{{r.pick}}" style="border: 0; border-radius: 6px; padding: 5px 12px; background: {{r.bg}}; color: #16202c; font-weight: {{r.weight}}">{{r.label}}</button>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+    <section style="flex: 999 1 640px; min-width: 0; background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 14px; overflow-x: auto">
+      <div style="min-width: 860px; display: grid; grid-template-columns: 130px repeat(12, minmax(0, 1fr)) 84px; gap: 4px">
+        <span></span>
+        <sc-for list="{{colHeads}}" as="h" hint-placeholder-count="12">
+          <button type="button" onClick="{{h.pick}}" style="border: 0; border-radius: 6px; background: {{h.bg}}; padding: 4px 0; font-size: 12px; font-weight: 600; color: #4a5768">{{h.label}}</button>
+        </sc-for>
+        <span style="font-size: 12px; font-weight: 600; color: #4a5768; text-align: right; padding: 4px 4px">Year</span>
+        <sc-for list="{{grid}}" as="row" hint-placeholder-count="10">
+          <button type="button" onClick="{{row.pick}}" style="border: 0; border-radius: 6px; background: {{row.bg}}; text-align: left; padding: 0 8px; display: flex; align-items: center; gap: 8px; color: #16202c; font-weight: 600; min-height: 40px">
+            <span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 3px; background: {{row.color}}; flex: none"></span>{{row.name}}
+          </button>
+          <sc-for list="{{row.cells}}" as="c" hint-placeholder-count="12">
+            <button type="button" onClick="{{c.pick}}" aria-label="{{c.aria}}" style="position: relative; border: 0; border-radius: 6px; min-height: 40px; background: {{c.bg}}; color: {{c.fg}}; font-size: 12px; font-variant-numeric: tabular-nums; outline: {{c.ring}}; outline-offset: 1px">
+              {{c.label}}
+              <sc-if value="{{c.alert}}" hint-placeholder-val="{{ false }}">
+                <span aria-hidden="true" style="position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: #ea580c; border: 1.5px solid #fff"></span>
+              </sc-if>
+            </button>
+          </sc-for>
+          <span style="display: flex; align-items: center; justify-content: flex-end; padding: 0 4px; font-weight: 600; font-variant-numeric: tabular-nums">{{row.total}}</span>
+        </sc-for>
+        <span style="font-size: 12px; font-weight: 600; color: #4a5768; padding: 6px 8px">Total</span>
+        <sc-for list="{{colTotals}}" as="t" hint-placeholder-count="12">
+          <span style="font-size: 12px; text-align: center; padding: 6px 0; font-weight: 600; font-variant-numeric: tabular-nums">{{t.label}}</span>
+        </sc-for>
+        <span></span>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; color: #4a5768; font-size: 12px">
+        <span>{{legendLow}}</span>
+        <sc-for list="{{legend}}" as="l" hint-placeholder-count="5">
+          <span aria-hidden="true" style="width: 26px; height: 12px; border-radius: 3px; background: {{l.bg}}"></span>
+        </sc-for>
+        <span>{{legendHigh}}</span>
+        <span style="display: inline-flex; align-items: center; gap: 6px; margin-left: 16px"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #ea580c"></span>has an Alert</span>
+        <span style="margin-left: 16px">Transfers are left out.</span>
+      </div>
+    </section>
+
+    <aside style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+      <h2 style="margin: 0; font-size: 15px">Alerts</h2>
+      <sc-for list="{{alerts}}" as="a" hint-placeholder-count="4">
+        <button type="button" onClick="{{a.pick}}" style="text-align: left; border: 1px solid {{a.border}}; background: #fff; border-radius: 10px; padding: 10px 12px; color: #16202c; display: flex; flex-direction: column; gap: 3px">
+          <span style="font-size: 11px; font-weight: 700; color: #9a3412; text-transform: uppercase; letter-spacing: .04em">{{a.kind}} · {{a.when}}</span>
+          <span style="font-weight: 600">{{a.title}}</span>
+          <span style="color: #4a5768; font-size: 12px">{{a.body}}</span>
+        </button>
+      </sc-for>
+    </aside>
+  </div>
+
+  <section style="background: #fff; border: 1px solid #dde3ea; border-radius: 12px; overflow: hidden">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: baseline; padding: 14px 18px; border-bottom: 1px solid #edf0f4">
+      <div>
+        <h2 style="margin: 0; font-size: 17px">{{detailTitle}}</h2>
+        <div style="color: #4a5768; margin-top: 3px">{{detailSub}}</div>
+      </div>
+      <div style="font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums">{{detailTotal}}</div>
+    </div>
+    <div style="max-height: 300px; overflow: auto; padding: 6px 18px 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); column-gap: 28px">
+      <sc-for list="{{detailRows}}" as="t" hint-placeholder-count="9">
+        <div style="display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 8px; padding: 7px 0; border-bottom: 1px solid #f1f3f6">
+          <span style="color: #4a5768">{{t.date}}</span>
+          <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500">{{t.merchant}}</span>
+          <span style="font-variant-numeric: tabular-nums">{{t.amt}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1100}}'>
+class Component extends DCLogic {
+  data() {
+    if (this._d) return this._d;
+    var seed = 11;
+    var rnd = function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var dim = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    var cats = [
+      { id: 'housing', name: 'Housing', color: '#33507a' },
+      { id: 'groceries', name: 'Groceries', color: '#1f7a6e', base: 720, n: 6, m: ['Loblaws', 'Costco', 'No Frills', 'Farm Boy'], acct: 'Visa' },
+      { id: 'dining', name: 'Dining', color: '#c4532f', base: 360, n: 8, m: ['Tim Hortons', 'Starbucks', 'The Wren Bistro', 'Pizza Pizza', 'DoorDash'], acct: 'Visa' },
+      { id: 'utilities', name: 'Utilities', color: '#6f52a1' },
+      { id: 'transit', name: 'Transit', color: '#9a5f12', base: 220, n: 5, m: ['Presto', 'Petro-Canada', 'Uber'], acct: 'Visa' },
+      { id: 'shopping', name: 'Shopping', color: '#2f6fc0', base: 320, n: 4, m: ['Amazon.ca', 'Canadian Tire', 'Winners', 'IKEA'], acct: 'Visa' },
+      { id: 'subscriptions', name: 'Subscriptions', color: '#a33d6c' },
+      { id: 'health', name: 'Health', color: '#4f7d2c', base: 110, n: 2, m: ['Shoppers Drug Mart', 'Bayview Dental'], acct: 'Chequing' },
+      { id: 'travel', name: 'Travel', color: '#0d7590' },
+      { id: 'uncat', name: 'Uncategorized', color: '#5f6672', base: 70, n: 2, m: ['POS PURCHASE 4471', 'SQ *MARKET STALL', 'PAYPAL *8823'], acct: 'Chequing' },
+      { id: 'transfer', name: 'Transfer', color: '#8a8f98', excluded: true }
+    ];
+    var tx = [];
+    var add = function (m, day, merchant, cat, amt, acct) {
+      tx.push({ id: tx.length, m: m, day: day, merchant: merchant, cat: cat, amount: Math.round(amt * 100) / 100, acct: acct, date: months[m] + ' ' + day });
+    };
+    var factor = { dining: { 10: 1.5, 11: 1.2 }, shopping: { 10: 1.4, 11: 1.8 }, groceries: { 11: 1.25 } };
+    for (var m = 0; m < 12; m++) {
+      add(m, 1, 'Rent (Interac e-Transfer)', 'housing', 2100, 'Chequing');
+      add(m, 15, 'Square One Insurance', 'housing', 48.2, 'Chequing');
+      var winter = (m < 2 || m === 11) ? 1.45 : ((m >= 5 && m <= 7) ? 0.8 : 1);
+      add(m, 8, 'Hydro One', 'utilities', 95 * winter + rnd() * 12, 'Chequing');
+      add(m, 12, 'Enbridge Gas', 'utilities', (m < 3 || m > 9 ? 140 : 45) + rnd() * 15, 'Chequing');
+      add(m, 20, 'Rogers', 'utilities', 112.98, 'Chequing');
+      add(m, 3, 'Netflix', 'subscriptions', m >= 9 ? 18.99 : 16.49, 'Visa');
+      add(m, 9, 'Spotify', 'subscriptions', 11.99, 'Visa');
+      add(m, 22, 'iCloud+', 'subscriptions', 3.99, 'Visa');
+      add(m, 24, 'Scotia Visa payment', 'transfer', 1400 + rnd() * 900, 'Chequing');
+      cats.forEach(function (c) {
+        if (!c.n) return;
+        var f = (factor[c.id] && factor[c.id][m]) || 1;
+        var total = c.base * f * (0.85 + rnd() * 0.3);
+        for (var i = 0; i < c.n; i++) {
+          var acct = c.acct;
+          if (c.id === 'groceries' && rnd() < 0.3) acct = 'Chequing';
+          add(m, 1 + Math.floor(rnd() * (dim[m] - 1)), c.m[Math.floor(rnd() * c.m.length)], c.id, total / c.n * (0.5 + rnd()), acct);
+        }
+      });
+    }
+    add(2, 14, 'Air Canada', 'travel', 642.3, 'Visa'); add(2, 16, 'Airbnb', 'travel', 388, 'Visa');
+    add(6, 4, 'Air Canada', 'travel', 1284.6, 'Visa'); add(6, 6, 'Airbnb', 'travel', 912, 'Visa'); add(6, 9, 'Parks Canada', 'travel', 145, 'Visa');
+    add(9, 18, 'Uber', 'transit', 24.75, 'Visa'); add(9, 19, 'Uber', 'transit', 24.75, 'Visa');
+    add(10, 27, 'Best Buy', 'shopping', 1249.99, 'Visa');
+    tx.sort(function (a, b) { return (b.m - a.m) || (b.day - a.day); });
+    var catById = {}; cats.forEach(function (c) { catById[c.id] = c; });
+    var alerts = [
+      { id: 'a1', kind: 'Price increase', title: 'Netflix went up to $18.99', body: 'Was $16.49 until September (+15%).', cat: 'subscriptions', m: 9, merchant: 'Netflix' },
+      { id: 'a2', kind: 'Possible duplicate', title: 'Uber charged $24.75 twice', body: 'Oct 18 and Oct 19, same amount.', cat: 'transit', m: 9, merchant: 'Uber' },
+      { id: 'a3', kind: 'Category spike', title: 'Dining up sharply in November', body: 'Well above your 6-month average.', cat: 'dining', m: 10 },
+      { id: 'a4', kind: 'Unusual expense', title: 'Best Buy $1,249.99', body: 'Over 3× your typical Shopping purchase.', cat: 'shopping', m: 10, merchant: 'Best Buy' }
+    ];
+    this._d = { months: months, cats: cats, catById: catById, tx: tx, alerts: alerts };
+    return this._d;
+  }
+
+  isSpend(t) { return t.cat !== 'transfer'; }
+
+  money(n, cents) {
+    return '$' + n.toLocaleString('en-CA', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 });
+  }
+
+  renderVals() {
+    var d = this.data(), self = this, s = this.state || {};
+    var mode = s.mode || 'usual';
+    var selCat = s.cat === undefined ? 'dining' : s.cat;
+    var selM = s.m === undefined ? 10 : s.m;
+    var all12 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    var spendTx = d.tx.filter(this.isSpend);
+    var sum = function (list) { return list.reduce(function (a, t) { return a + t.amount; }, 0); };
+    var short = function (n) { return n >= 1000 ? '$' + (n / 1000).toFixed(1) + 'k' : n > 0 ? '$' + Math.round(n) : '–'; };
+    var cats = d.cats.filter(function (c) { return !c.excluded; });
+    var amt = {}; cats.forEach(function (c) { amt[c.id] = all12.map(function (m) { return sum(spendTx.filter(function (t) { return t.cat === c.id && t.m === m; })); }); });
+    var gmax = 0; cats.forEach(function (c) { amt[c.id].forEach(function (v) { if (v > gmax) gmax = v; }); });
+    var blue = function (k) { var l = 96 - k * 58; return 'hsl(214, 70%, ' + l + '%)'; };
+    var shade = function (cid, m) {
+      var v = amt[cid][m];
+      if (!v) return { bg: '#f4f6f9', fg: '#8a96a6' };
+      if (mode === 'amount') { var k = Math.log(1 + v) / Math.log(1 + gmax); return { bg: blue(k), fg: k > 0.62 ? '#fff' : '#16202c' }; }
+      var prev = amt[cid].slice(Math.max(0, m - 6), m).filter(function (x) { return x > 0; });
+      if (!prev.length) return { bg: '#eef1f5', fg: '#16202c' };
+      var avg = prev.reduce(function (a, x) { return a + x; }, 0) / prev.length, r = v / avg;
+      if (r > 1.25) { var k2 = Math.min(1, (r - 1.25) / 1.0); return { bg: 'hsl(24, 85%, ' + (84 - k2 * 40) + '%)', fg: k2 > 0.5 ? '#fff' : '#16202c' }; }
+      if (r < 0.75) { var k3 = Math.min(1, (0.75 - r) / 0.5); return { bg: 'hsl(214, 60%, ' + (90 - k3 * 22) + '%)', fg: '#16202c' }; }
+      return { bg: '#eef1f5', fg: '#16202c' };
+    };
+    var grid = cats.map(function (c) {
+      return { name: c.name, color: c.color, total: short(amt[c.id].reduce(function (a, x) { return a + x; }, 0)),
+        bg: selCat === c.id && selM === null ? '#e6eefb' : 'transparent',
+        pick: function () { self.setState({ cat: c.id, m: null }); },
+        cells: all12.map(function (m) {
+          var sh = shade(c.id, m), on = (selCat === c.id && selM === m) || (selCat === c.id && selM === null) || (selCat === null && selM === m);
+          return { label: short(amt[c.id][m]), bg: sh.bg, fg: sh.fg, ring: on ? '2px solid #16202c' : 'none',
+            alert: d.alerts.some(function (a) { return a.cat === c.id && a.m === m; }),
+            aria: c.name + ', ' + d.months[m] + ': ' + self.money(amt[c.id][m]),
+            pick: function () { self.setState({ cat: c.id, m: m }); } };
+        }) };
+    });
+    var colTotals = all12.map(function (m) { return { label: short(sum(spendTx.filter(function (t) { return t.m === m; }))) }; });
+    var colHeads = all12.map(function (m) { return { label: d.months[m], bg: selCat === null && selM === m ? '#e6eefb' : 'transparent', pick: function () { self.setState({ cat: null, m: m }); } }; });
+    var list, detailTitle, detailSub;
+    if (selCat && selM !== null) {
+      list = spendTx.filter(function (t) { return t.cat === selCat && t.m === selM; });
+      var prev = amt[selCat].slice(Math.max(0, selM - 6), selM).filter(function (x) { return x > 0; });
+      var avg = prev.length ? prev.reduce(function (a, x) { return a + x; }, 0) / prev.length : 0;
+      detailTitle = d.catById[selCat].name + ' in ' + d.months[selM] + ' 2026';
+      detailSub = list.length + ' transactions' + (avg ? ' · usual month ' + this.money(avg) + ' (' + (sum(list) >= avg ? '+' : '') + Math.round((sum(list) / avg - 1) * 100) + '%)' : '');
+    } else if (selCat) {
+      list = spendTx.filter(function (t) { return t.cat === selCat; });
+      detailTitle = d.catById[selCat].name + ', all of 2026';
+      detailSub = list.length + ' transactions · about ' + this.money(sum(list) / 12) + ' a month';
+    } else {
+      list = spendTx.filter(function (t) { return t.m === selM; });
+      detailTitle = 'Everything in ' + d.months[selM] + ' 2026';
+      detailSub = list.length + ' transactions across all Categories';
+    }
+    var legend = mode === 'amount' ? [0.1, 0.3, 0.5, 0.7, 0.9].map(function (k) { return { bg: blue(k) }; })
+      : [{ bg: 'hsl(214, 60%, 70%)' }, { bg: 'hsl(214, 60%, 88%)' }, { bg: '#eef1f5' }, { bg: 'hsl(24, 85%, 76%)' }, { bg: 'hsl(24, 85%, 50%)' }];
+    var modes = [['usual', 'Change from usual'], ['amount', 'Amount']].map(function (o) {
+      var on = o[0] === mode; return { label: o[1], bg: on ? '#fff' : 'transparent', weight: on ? 600 : 400, pick: function () { self.setState({ mode: o[0] }); } };
+    });
+    return {
+      yearTotal: this.money(sum(spendTx)), modes: modes, colHeads: colHeads, grid: grid, colTotals: colTotals,
+      legend: legend, legendLow: mode === 'amount' ? 'Less' : 'Below usual', legendHigh: mode === 'amount' ? 'More' : 'Above usual',
+      alerts: d.alerts.map(function (a) {
+        var on = selCat === a.cat && selM === a.m;
+        return { kind: a.kind, when: d.months[a.m], title: a.title, body: a.body, border: on ? '#16202c' : '#dde3ea', pick: function () { self.setState({ cat: a.cat, m: a.m }); } };
+      }),
+      detailTitle: detailTitle, detailSub: detailSub, detailTotal: this.money(sum(list), true),
+      detailRows: list.slice(0, 60).map(function (t) { return { date: t.date, merchant: t.merchant, amt: self.money(t.amount, true) }; })
+    };
+  }
+}
+</script>
+</body>
+</html>
