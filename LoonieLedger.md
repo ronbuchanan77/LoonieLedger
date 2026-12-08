@@ -33,15 +33,24 @@ Support drag-and-drop or file-picker import of single or multiple Scotiabank PDF
 5. **Deduplication Fingerprinting:** Generate a deterministic `import_fingerprint` hash for every transaction:
    * `SHA256(account_id + date + signed_amount + normalized_raw_desc + daily_occurrence_index)`
    * `daily_occurrence_index` ensures two identical purchases on the same day (e.g., two $3.50 coffees) are both imported, while re-importing an overlapping PDF statement skips duplicates automatically.
-6. **No balance reconciliation:** Balances are never checked or stored. The `Balance` column is recognised only so its numbers are not mistaken for amounts. Whether money-coming-in rows are read at all, beyond Refunds, is still open in issue #1.
-7. **Statement Month:** Every Statement belongs to the calendar month its period **ends** in. A Scotia Visa statement for Nov 15 – Dec 14 is the December Statement. Coverage (which months are loaded) is shown by Statement Month; Spend charts still place each transaction on its own date.
-8. **Merchant Normalization:** Maintain immutable `raw_description` alongside a cleaned `merchant_name` (stripping trailing store numbers, transaction codes, city/province suffixes, and `AMZN MKTP` / `SQ *` prefixes via configurable cleanup patterns).
+6. **No balance reconciliation:** Balances are never checked or stored. The `Balance` column is recognised only so its numbers are not mistaken for amounts.
+7. **Money coming in:**
+   * **Bank Accounts:** money coming in (pay, interest, transfers, e-Transfers from people) is skipped entirely and never stored. If someone pays the user back, the user Excludes the original charge as *Paid back by someone else*.
+   * **Credit Cards:** money coming in is read and classified, by editable Starter Rules on the description: **Payments** (e.g. `PAYMENT FROM`, `MB-PAYMENT`) are Transfers; **Cash Back** (e.g. `CASH BACK REWARD`) is stored but never reduces Spend; everything else is a **Refund** (§3.2).
+8. **Statement Month:** Every Statement belongs to the calendar month its period **ends** in. A Scotia Visa statement for Nov 15 – Dec 14 is the December Statement. Coverage (which months are loaded) is shown by Statement Month; Spend charts still place each transaction on its own date.
+9. **Merchant Normalization:** Maintain immutable `raw_description` alongside a cleaned `merchant_name` (stripping trailing store numbers, transaction codes, city/province suffixes, and `AMZN MKTP` / `SQ *` prefixes via configurable cleanup patterns).
 
 ---
 
 ### 3.2 Transactions, Categories & Multi-Tagging
 * **1-to-1 Category:** Every transaction belongs to exactly one **Category** (e.g., *Groceries, Dining, Utilities, Subscriptions, Housing, Transit, Shopping, Transfer, Uncategorized*) so top-level visualizations always sum cleanly to 100% of Spend.
   * **Uncategorized** is assigned when no Rule matches. It cannot be deleted, and its count is shown as a to-do list for new Rules.
+* **Refunds (Credit Cards only):** a Refund is matched to the purchase it belongs to and reduces that purchase's Spend, in the purchase's month and Category (a $200 jacket bought in March and returned in April cancels out in March).
+  * **Matching:** same merchant, same Credit Card, purchase within the 120 days before the Refund and at least the Refund's amount; prefer an exact amount, then the most recent. Partial refunds and several Refunds against one purchase are allowed; the total refunded never exceeds the purchase.
+  * **No match** (purchase not loaded, merchant name differs): the Refund lowers Spend in the month it lands, in the Category Rules give it, marked **Unmatched Refund** and listed with the to-dos beside Uncategorized so the user can match it.
+  * **User control:** **Change match** and **Not a refund for this** on either transaction; the user's choice is a manual override and survives Rule re-runs.
+  * **Traceability:** the purchase shows "Refunded $200 on Apr 3"; an import result says when a Refund changed an earlier month ("1 Refund matched to a March purchase: Shopping, March −$200").
+  * **Excluded purchases:** a Refund of an Excluded purchase is Excluded too, with the same reason and note.
   * **Transfer** holds money moving between the user's own Accounts (e.g., paying the Visa from chequing). It is excluded from every Spend total. Until automatic detection exists (issue #2), Starter Rules catch the obvious cases and the user fixes misses by re-categorizing.
 * **Many-to-Many Tags:** Users can attach zero or more flexible tags to any transaction (e.g., `#tax-deductible`, `#reimbursable`, `#vacation-2026`, `#recurring`, `#impulse`).
 * **Editing:** Users can edit a transaction's merchant name, category, tags and notes. There is no manual (cash) entry and no transaction splitting in v1.
@@ -109,14 +118,15 @@ The app opens on **Spend**. The design was chosen by prototype (`prototypes/dash
 7. **Inspect** on an Alert opens its Category (and merchant, if any) for that month.
 
 ### 3.6 Statements Screen
-* **Import:** a drop zone plus **Choose PDFs…** (and on the Mac, dropping PDFs anywhere on the window or File › Import Statements, ⌘I). Several files at once. Each file shows progress, then a result: added (Account, period, transactions added, Spend), skipped as a duplicate, or could not be read.
+* **Import:** a drop zone plus **Choose PDFs…** (and on the Mac, dropping PDFs anywhere on the window or File › Import Statements, ⌘I). Several files at once. Each file shows progress, then a result: added (Account, period, transactions added, Spend, and any Refunds that changed earlier months), skipped as a duplicate, or could not be read.
 * **Review after import:** the newly added transactions are listed so the user can tick and Exclude any (see §3.2) before they reach the dashboard.
 * **What's loaded:** a grid with one row per Account and one cell per Statement Month for the last 12 months, showing each Statement's transaction count; missing months are clearly marked and tapping one starts an import.
 * **All Statements:** Account, period, file name, transactions, Spend, import date, and **Remove** (with confirmation; removes that Statement's transactions).
 
 ### 3.7 Alerts Screen
 * Tabs **Needs a look**, **Handled** and **All**; filter by Alert type; grouped by month, last 12 months.
-* Handled Alerts show what happened and when ("Dismissed Apr 30", "New price accepted Feb 12") with **Reopen** and **Inspect**.
+* Handled Alerts show what happened and when ("Dismissed Apr 30", "New price accepted Feb 12", "Refunded Apr 3") with **Reopen** and **Inspect**.
+* **Settled by a Refund:** when a Refund fully covers a purchase with an open Possible duplicate or Unusual expense Alert, the Alert moves to Handled as "Refunded" automatically. Totals are recalculated, so Category spike Alerts that no longer hold are withdrawn.
 
 ### 3.8 Excluded Screen
 * Totals per Exclusion Reason; **Mark a work trip** (Account, From, To, trip name, tick, Exclude together); every Excluded transaction grouped by month with who Excluded it (the user or a named Rule) and **Put back**.
@@ -177,7 +187,10 @@ CREATE TABLE transactions (
     txn_date DATE NOT NULL,
     raw_description TEXT NOT NULL,
     merchant_name TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'purchase', -- 'purchase' | 'refund' | 'card_payment' | 'cash_back'
     amount_cents INTEGER NOT NULL,       -- CAD cents. Positive = Spend, negative = Refund
+    refund_of_transaction_id TEXT REFERENCES transactions(id), -- Purchase this Refund is matched to (NULL = unmatched)
+    refund_match_is_manual BOOLEAN DEFAULT 0,
     original_amount_cents INTEGER,       -- Set when converted from USD
     original_currency TEXT,
     category_id TEXT REFERENCES categories(id),
@@ -214,7 +227,7 @@ CREATE TABLE alerts (
     related_txn_ids_json TEXT,
     period_start DATE NOT NULL,
     period_end DATE NOT NULL,
-    status TEXT NOT NULL DEFAULT 'active', -- 'active' | 'snoozed' | 'dismissed'
+    status TEXT NOT NULL DEFAULT 'active', -- 'active' | 'accepted' | 'dismissed' | 'refunded'
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
@@ -236,4 +249,4 @@ CREATE TABLE alerts (
 * **Milestone 3: Alerts**
   * Alert detection, the live Alert strip, Accept/Dismiss/Reopen persistence and the Alerts screen (§3.7).
 
-Deferred: money coming in and Refund detection (issue #1); automatic Transfer detection (issue #2).
+Refunds (§3.1 item 7, §3.2) are part of Milestone 1's parser; settling Alerts by Refund is part of Milestone 3. Deferred: automatic Transfer detection (issue #2).
