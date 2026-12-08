@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LoonieTracker – A: Ranked bars and table</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#f5f5f7}
+a{color:#0a5bc4}a:hover{color:#08408a}
+button{font:inherit;cursor:pointer}
+select{font:inherit}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif; font-size: 13px">
+
+  <nav aria-label="Sections" style="flex: 1 1 200px; box-sizing: border-box; padding: 20px 12px; background: #ebebef; border-right: 1px solid #d8d8de; display: flex; flex-direction: column; gap: 4px">
+    <div style="font-size: 15px; font-weight: 700; padding: 4px 10px 14px">LoonieTracker</div>
+    <div style="padding: 7px 10px; border-radius: 6px; background: #0a64d8; color: #fff; font-weight: 600">Dashboard</div>
+    <div style="padding: 7px 10px; color: #3a3a3c">Transactions</div>
+    <div style="padding: 7px 10px; color: #3a3a3c">Rules</div>
+    <div style="padding: 7px 10px; color: #3a3a3c; display: flex; justify-content: space-between">Alerts <span style="background: #c2410c; color: #fff; border-radius: 9px; padding: 0 7px; font-size: 11px; font-weight: 700">{{alertCount}}</span></div>
+    <div style="padding: 7px 10px; color: #3a3a3c">Accounts</div>
+    <div style="margin-top: 18px; padding: 0 10px; font-size: 11px; font-weight: 600; color: #5f6672; text-transform: uppercase; letter-spacing: .04em">To do</div>
+    <button type="button" onClick="{{showUncat}}" style="margin: 4px 0; text-align: left; border: 1px solid #d8d8de; background: #fff; border-radius: 8px; padding: 10px; color: #1d1d1f">
+      <div style="font-weight: 600">{{uncatCount}} Uncategorized</div>
+      <div style="color: #5f6672; font-size: 12px; margin-top: 2px">in this period. Pick a Category or make a Rule.</div>
+    </button>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 22px 28px 40px; display: flex; flex-direction: column; gap: 18px">
+
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between">
+      <h1 style="margin: 0; font-size: 22px; font-weight: 700">Dashboard</h1>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px">
+        <div role="group" aria-label="Date range" style="display: flex; background: #e3e3e8; border-radius: 8px; padding: 2px">
+          <sc-for list="{{ranges}}" as="r" hint-placeholder-count="3">
+            <button type="button" onClick="{{r.pick}}" style="border: 0; border-radius: 6px; padding: 5px 12px; background: {{r.bg}}; color: #1d1d1f; font-weight: {{r.weight}}">{{r.label}}</button>
+          </sc-for>
+        </div>
+        <div role="group" aria-label="Account" style="display: flex; background: #e3e3e8; border-radius: 8px; padding: 2px">
+          <sc-for list="{{accts}}" as="r" hint-placeholder-count="3">
+            <button type="button" onClick="{{r.pick}}" style="border: 0; border-radius: 6px; padding: 5px 12px; background: {{r.bg}}; color: #1d1d1f; font-weight: {{r.weight}}">{{r.label}}</button>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: stretch">
+      <div style="flex: 1 1 240px; background: #fff; border-radius: 12px; padding: 16px 18px; border: 1px solid #e1e1e6">
+        <div style="color: #5f6672; font-weight: 600">Total Spend · {{periodLabel}}</div>
+        <div style="font-size: 34px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums">{{total}}</div>
+        <div style="color: #5f6672; margin-top: 2px">{{deltaLabel}}</div>
+        <div style="color: #5f6672; margin-top: 8px; font-size: 12px">Transfers left out: {{transferAmt}}</div>
+      </div>
+      <sc-for list="{{alerts}}" as="a" hint-placeholder-count="3">
+        <div style="flex: 1 1 200px; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px">
+          <div style="font-size: 11px; font-weight: 700; color: #9a3412; text-transform: uppercase; letter-spacing: .04em">{{a.kind}}</div>
+          <div style="font-weight: 600">{{a.title}}</div>
+          <div style="color: #5f6672; font-size: 12px">{{a.body}}</div>
+          <div style="display: flex; gap: 8px; margin-top: auto; padding-top: 6px">
+            <button type="button" onClick="{{a.inspect}}" style="border: 1px solid #d8d8de; background: #fff; border-radius: 6px; padding: 4px 10px">Inspect</button>
+            <button type="button" onClick="{{a.dismiss}}" style="border: 0; background: transparent; color: #5f6672; padding: 4px 6px">Dismiss</button>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 14px">
+      <section style="flex: 1 1 380px; min-width: 0; background: #fff; border-radius: 12px; padding: 16px 18px; border: 1px solid #e1e1e6">
+        <h2 style="margin: 0 0 12px; font-size: 15px">Where it went</h2>
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <sc-for list="{{catRows}}" as="c" hint-placeholder-count="8">
+            <button type="button" onClick="{{c.pick}}" style="display: grid; grid-template-columns: 120px minmax(0, 1fr) 84px 44px; gap: 10px; align-items: center; border: 0; border-radius: 6px; padding: 6px 8px; background: {{c.bg}}; text-align: left; color: #1d1d1f">
+              <span style="font-weight: 600">{{c.name}}</span>
+              <span style="height: 14px; background: #f0f0f3; border-radius: 4px; overflow: hidden"><span style="display: block; height: 100%; width: {{c.w}}%; background: {{c.color}}; border-radius: 4px"></span></span>
+              <span style="text-align: right; font-variant-numeric: tabular-nums">{{c.amt}}</span>
+              <span style="text-align: right; color: #5f6672; font-variant-numeric: tabular-nums">{{c.share}}</span>
+            </button>
+          </sc-for>
+        </div>
+      </section>
+
+      <section style="flex: 1 1 380px; min-width: 0; background: #fff; border-radius: 12px; padding: 16px 18px; border: 1px solid #e1e1e6">
+        <h2 style="margin: 0 0 4px; font-size: 15px">Month by month</h2>
+        <div style="color: #5f6672; font-size: 12px; margin-bottom: 12px">Click a month to focus on it.</div>
+        <div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; align-items: end; height: 220px">
+          <sc-for list="{{trend}}" as="mo" hint-placeholder-count="12">
+            <button type="button" onClick="{{mo.pick}}" aria-label="{{mo.aria}}" style="height: 100%; border: 0; padding: 0; background: transparent; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; opacity: {{mo.op}}">
+              <span style="display: flex; flex-direction: column-reverse; height: {{mo.h}}%; width: 100%; border-radius: 4px; overflow: hidden; outline: {{mo.ring}}; outline-offset: 2px">
+                <sc-for list="{{mo.segs}}" as="sg" hint-placeholder-count="5">
+                  <span style="display: block; width: 100%; height: {{sg.h}}%; background: {{sg.color}}"></span>
+                </sc-for>
+              </span>
+              <span style="font-size: 11px; color: #3a3a3c; text-align: center">{{mo.label}}</span>
+            </button>
+          </sc-for>
+        </div>
+      </section>
+    </div>
+
+    <section style="background: #fff; border-radius: 12px; border: 1px solid #e1e1e6; overflow: hidden">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px; border-bottom: 1px solid #ececf0">
+        <h2 style="margin: 0; font-size: 15px">{{tableTitle}}</h2>
+        <sc-if value="{{hasFilter}}" hint-placeholder-val="{{ false }}">
+          <button type="button" onClick="{{clear}}" style="border: 1px solid #d8d8de; background: #fff; border-radius: 6px; padding: 4px 10px">Clear filters</button>
+        </sc-if>
+      </div>
+      <div style="max-height: 380px; overflow: auto">
+        <table style="width: 100%; border-collapse: collapse; min-width: 620px">
+          <thead>
+            <tr style="text-align: left; color: #5f6672; font-size: 12px; position: sticky; top: 0; background: #fafafb">
+              <th style="padding: 8px 18px; font-weight: 600">Date</th>
+              <th style="padding: 8px 10px; font-weight: 600">Merchant</th>
+              <th style="padding: 8px 10px; font-weight: 600">Category</th>
+              <th style="padding: 8px 10px; font-weight: 600">Account</th>
+              <th style="padding: 8px 18px; font-weight: 600; text-align: right">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            <sc-for list="{{rows}}" as="t" hint-placeholder-count="10">
+              <tr style="border-top: 1px solid #f0f0f3">
+                <td style="padding: 6px 18px; color: #5f6672; white-space: nowrap">{{t.date}}</td>
+                <td style="padding: 6px 10px; font-weight: 500">{{t.merchant}}</td>
+                <td style="padding: 6px 10px">
+                  <span style="display: inline-flex; align-items: center; gap: 6px">
+                    <span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 3px; background: {{t.color}}"></span>
+                    <select value="{{t.cat}}" onChange="{{t.recat}}" aria-label="Category for {{t.merchant}}" style="border: 1px solid #d8d8de; border-radius: 6px; padding: 2px 4px; background: #fff">
+                      <sc-for list="{{catOptions}}" as="o" hint-placeholder-count="10">
+                        <option value="{{o.id}}">{{o.name}}</option>
+                      </sc-for>
+                    </select>
+                  </span>
+                </td>
+                <td style="padding: 6px 10px; color: #5f6672">{{t.acct}}</td>
+                <td style="padding: 6px 18px; text-align: right; font-variant-numeric: tabular-nums">{{t.amt}}</td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1180}}'>
+class Component extends DCLogic {
+  data() {
+    if (this._d) return this._d;
+    var seed = 11;
+    var rnd = function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var dim = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    var cats = [
+      { id: 'housing', name: 'Housing', color: '#33507a' },
+      { id: 'groceries', name: 'Groceries', color: '#1f7a6e', base: 720, n: 6, m: ['Loblaws', 'Costco', 'No Frills', 'Farm Boy'], acct: 'Visa' },
+      { id: 'dining', name: 'Dining', color: '#c4532f', base: 360, n: 8, m: ['Tim Hortons', 'Starbucks', 'The Wren Bistro', 'Pizza Pizza', 'DoorDash'], acct: 'Visa' },
+      { id: 'utilities', name: 'Utilities', color: '#6f52a1' },
+      { id: 'transit', name: 'Transit', color: '#9a5f12', base: 220, n: 5, m: ['Presto', 'Petro-Canada', 'Uber'], acct: 'Visa' },
+      { id: 'shopping', name: 'Shopping', color: '#2f6fc0', base: 320, n: 4, m: ['Amazon.ca', 'Canadian Tire', 'Winners', 'IKEA'], acct: 'Visa' },
+      { id: 'subscriptions', name: 'Subscriptions', color: '#a33d6c' },
+      { id: 'health', name: 'Health', color: '#4f7d2c', base: 110, n: 2, m: ['Shoppers Drug Mart', 'Bayview Dental'], acct: 'Chequing' },
+      { id: 'travel', name: 'Travel', color: '#0d7590' },
+      { id: 'uncat', name: 'Uncategorized', color: '#5f6672', base: 70, n: 2, m: ['POS PURCHASE 4471', 'SQ *MARKET STALL', 'PAYPAL *8823'], acct: 'Chequing' },
+      { id: 'transfer', name: 'Transfer', color: '#8a8f98', excluded: true }
+    ];
+    var tx = [];
+    var add = function (m, day, merchant, cat, amt, acct) {
+      tx.push({ id: tx.length, m: m, day: day, merchant: merchant, cat: cat, amount: Math.round(amt * 100) / 100, acct: acct, date: months[m] + ' ' + day });
+    };
+    var factor = { dining: { 10: 1.5, 11: 1.2 }, shopping: { 10: 1.4, 11: 1.8 }, groceries: { 11: 1.25 } };
+    for (var m = 0; m < 12; m++) {
+      add(m, 1, 'Rent (Interac e-Transfer)', 'housing', 2100, 'Chequing');
+      add(m, 15, 'Square One Insurance', 'housing', 48.2, 'Chequing');
+      var winter = (m < 2 || m === 11) ? 1.45 : ((m >= 5 && m <= 7) ? 0.8 : 1);
+      add(m, 8, 'Hydro One', 'utilities', 95 * winter + rnd() * 12, 'Chequing');
+      add(m, 12, 'Enbridge Gas', 'utilities', (m < 3 || m > 9 ? 140 : 45) + rnd() * 15, 'Chequing');
+      add(m, 20, 'Rogers', 'utilities', 112.98, 'Chequing');
+      add(m, 3, 'Netflix', 'subscriptions', m >= 9 ? 18.99 : 16.49, 'Visa');
+      add(m, 9, 'Spotify', 'subscriptions', 11.99, 'Visa');
+      add(m, 22, 'iCloud+', 'subscriptions', 3.99, 'Visa');
+      add(m, 24, 'Scotia Visa payment', 'transfer', 1400 + rnd() * 900, 'Chequing');
+      cats.forEach(function (c) {
+        if (!c.n) return;
+        var f = (factor[c.id] && factor[c.id][m]) || 1;
+        var total = c.base * f * (0.85 + rnd() * 0.3);
+        for (var i = 0; i < c.n; i++) {
+          var acct = c.acct;
+          if (c.id === 'groceries' && rnd() < 0.3) acct = 'Chequing';
+          add(m, 1 + Math.floor(rnd() * (dim[m] - 1)), c.m[Math.floor(rnd() * c.m.length)], c.id, total / c.n * (0.5 + rnd()), acct);
+        }
+      });
+    }
+    add(2, 14, 'Air Canada', 'travel', 642.3, 'Visa'); add(2, 16, 'Airbnb', 'travel', 388, 'Visa');
+    add(6, 4, 'Air Canada', 'travel', 1284.6, 'Visa'); add(6, 6, 'Airbnb', 'travel', 912, 'Visa'); add(6, 9, 'Parks Canada', 'travel', 145, 'Visa');
+    add(9, 18, 'Uber', 'transit', 24.75, 'Visa'); add(9, 19, 'Uber', 'transit', 24.75, 'Visa');
+    add(10, 27, 'Best Buy', 'shopping', 1249.99, 'Visa');
+    tx.sort(function (a, b) { return (b.m - a.m) || (b.day - a.day); });
+    var catById = {}; cats.forEach(function (c) { catById[c.id] = c; });
+    var alerts = [
+      { id: 'a1', kind: 'Price increase', title: 'Netflix went up to $18.99', body: 'Was $16.49 until September (+15%).', cat: 'subscriptions', m: 9, merchant: 'Netflix' },
+      { id: 'a2', kind: 'Possible duplicate', title: 'Uber charged $24.75 twice', body: 'Oct 18 and Oct 19, same amount.', cat: 'transit', m: 9, merchant: 'Uber' },
+      { id: 'a3', kind: 'Category spike', title: 'Dining up sharply in November', body: 'Well above your 6-month average.', cat: 'dining', m: 10 },
+      { id: 'a4', kind: 'Unusual expense', title: 'Best Buy $1,249.99', body: 'Over 3× your typical Shopping purchase.', cat: 'shopping', m: 10, merchant: 'Best Buy' }
+    ];
+    this._d = { months: months, cats: cats, catById: catById, tx: tx, alerts: alerts };
+    return this._d;
+  }
+
+  isSpend(t) { return t.cat !== 'transfer'; }
+
+  money(n, cents) {
+    return '$' + n.toLocaleString('en-CA', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 });
+  }
+
+  renderVals() {
+    var d = this.data(), self = this, s = this.state || {};
+    var range = s.range || '3m', acct = s.acct || 'all', sel = s.cat || null;
+    var month = (typeof s.month === 'number') ? s.month : null;
+    var over = s.over || {}, dismissed = s.dismissed || {};
+    var all12 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    var tx = d.tx.map(function (t) { return over[t.id] ? Object.assign({}, t, { cat: over[t.id] }) : t; })
+      .filter(function (t) { return acct === 'all' || t.acct === acct; });
+    var rm = month !== null ? [month] : (range === 'm' ? [11] : range === '3m' ? [9, 10, 11] : all12);
+    var pm = month !== null ? (month > 0 ? [month - 1] : []) : (range === 'm' ? [10] : range === '3m' ? [6, 7, 8] : []);
+    var inR = tx.filter(function (t) { return rm.indexOf(t.m) >= 0; });
+    var sum = function (list) { return list.reduce(function (a, t) { return a + t.amount; }, 0); };
+    var total = sum(inR.filter(this.isSpend));
+    var prior = sum(tx.filter(function (t) { return pm.indexOf(t.m) >= 0 && t.cat !== 'transfer'; }));
+    var periodLabel = month !== null ? d.months[month] + ' 2026' : (range === 'm' ? 'Dec 2026' : range === '3m' ? 'Oct–Dec 2026' : 'Jan–Dec 2026');
+    var deltaLabel = prior ? ((total >= prior ? '▲ ' : '▼ ') + Math.abs(Math.round((total / prior - 1) * 100)) + '% vs previous period (' + this.money(prior) + ')') : 'No earlier period to compare';
+    var spendCats = d.cats.filter(function (c) { return !c.excluded; });
+    var rows = spendCats.map(function (c) { return { c: c, amt: sum(inR.filter(function (t) { return t.cat === c.id; })) }; })
+      .filter(function (r) { return r.amt > 0; }).sort(function (a, b) { return b.amt - a.amt; });
+    var max = rows.length ? rows[0].amt : 1;
+    var catRows = rows.map(function (r) {
+      return { name: r.c.name, color: r.c.color, amt: self.money(r.amt), share: Math.round(r.amt / total * 100) + '%', w: Math.max(2, r.amt / max * 100),
+        bg: sel === r.c.id ? '#e8f0fc' : 'transparent', pick: function () { self.setState({ cat: sel === r.c.id ? null : r.c.id }); } };
+    });
+    var monthTotals = all12.map(function (m) { return sum(tx.filter(function (t) { return t.m === m && t.cat !== 'transfer'; })); });
+    var maxM = Math.max.apply(null, monthTotals) || 1;
+    var trend = all12.map(function (m) {
+      var segs = spendCats.map(function (c) {
+        var a = sum(tx.filter(function (t) { return t.m === m && t.cat === c.id; }));
+        return { h: monthTotals[m] ? a / monthTotals[m] * 100 : 0, color: c.color };
+      }).filter(function (x) { return x.h > 0; });
+      return { label: d.months[m], segs: segs, h: monthTotals[m] / maxM * 100, op: rm.indexOf(m) >= 0 ? 1 : 0.35,
+        ring: month === m ? '2px solid #0a64d8' : 'none', aria: d.months[m] + ': ' + self.money(monthTotals[m]),
+        pick: function () { self.setState({ month: month === m ? null : m }); } };
+    });
+    var list = inR.filter(function (t) { return sel ? t.cat === sel : t.cat !== 'transfer'; });
+    var rowsOut = list.slice(0, 80).map(function (t) {
+      var c = d.catById[t.cat];
+      return { date: t.date, merchant: t.merchant, acct: t.acct === 'Visa' ? 'Scotia Momentum Visa' : 'Chequing', amt: self.money(t.amount, true), cat: t.cat, color: c.color,
+        recat: function (e) { var o = Object.assign({}, over); o[t.id] = e.target.value; self.setState({ over: o }); } };
+    });
+    var mkPills = function (opts, cur, key) {
+      return opts.map(function (o) {
+        var on = o[0] === cur && !(key === 'range' && month !== null);
+        return { label: o[1], bg: on ? '#fff' : 'transparent', weight: on ? 600 : 400,
+          pick: function () { var p = {}; p[key] = o[0]; if (key === 'range') p.month = null; self.setState(p); } };
+      });
+    };
+    var alerts = d.alerts.filter(function (a) { return !dismissed[a.id]; }).slice(0, 3).map(function (a) {
+      return { kind: a.kind, title: a.title, body: a.body,
+        dismiss: function () { var x = Object.assign({}, dismissed); x[a.id] = true; self.setState({ dismissed: x }); },
+        inspect: function () { self.setState({ cat: a.cat, month: a.m }); } };
+    });
+    return {
+      ranges: mkPills([['m', 'This month'], ['3m', 'Last 3 months'], ['12m', 'Last 12 months']], range, 'range'),
+      accts: mkPills([['all', 'All accounts'], ['Visa', 'Scotia Visa'], ['Chequing', 'Chequing']], acct, 'acct'),
+      periodLabel: periodLabel, total: this.money(total), deltaLabel: deltaLabel,
+      transferAmt: this.money(sum(inR.filter(function (t) { return t.cat === 'transfer'; }))),
+      alerts: alerts, alertCount: d.alerts.filter(function (a) { return !dismissed[a.id]; }).length,
+      catRows: catRows, trend: trend, rows: rowsOut,
+      catOptions: d.cats.map(function (c) { return { id: c.id, name: c.name }; }),
+      tableTitle: (sel ? d.catById[sel].name : 'All Spend') + ' · ' + periodLabel + ' · ' + list.length + ' transactions',
+      hasFilter: !!(sel || month !== null),
+      clear: function () { self.setState({ cat: null, month: null }); },
+      uncatCount: inR.filter(function (t) { return t.cat === 'uncat'; }).length,
+      showUncat: function () { self.setState({ cat: 'uncat' }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LoonieTracker – B: Treemap drill-down</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#fbfaf8}
+a{color:#0a5bc4}a:hover{color:#08408a}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #fbfaf8; color: #1c1b1a; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; justify-content: space-between; padding: 12px 24px; border-bottom: 1px solid #e7e4df; background: #fff">
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 22px">
+      <div style="font-size: 15px; font-weight: 700">LoonieTracker</div>
+      <nav aria-label="Sections" style="display: flex; gap: 4px">
+        <span style="padding: 6px 12px; border-radius: 6px; background: #1c1b1a; color: #fff; font-weight: 600">Spend</span>
+        <span style="padding: 6px 12px; color: #55524d">Transactions</span>
+        <span style="padding: 6px 12px; color: #55524d">Rules</span>
+        <span style="padding: 6px 12px; color: #55524d">Alerts · {{alertCount}}</span>
+      </nav>
+    </div>
+    <div role="group" aria-label="Date range" style="display: flex; gap: 4px">
+      <sc-for list="{{ranges}}" as="r" hint-placeholder-count="3">
+        <button type="button" onClick="{{r.pick}}" style="border: 1px solid {{r.border}}; border-radius: 16px; padding: 5px 12px; background: {{r.bg}}; color: {{r.fg}}">{{r.label}}</button>
+      </sc-for>
+    </div>
+  </header>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 20px; padding: 20px 24px; flex: 1">
+    <section style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px">
+        <button type="button" onClick="{{goTop}}" style="border: 0; background: transparent; padding: 0; font-size: 22px; font-weight: 700; color: {{crumbColor}}">All Spend</button>
+        <sc-if value="{{inCat}}" hint-placeholder-val="{{ false }}">
+          <span aria-hidden="true" style="font-size: 22px; color: #9b968f">›</span>
+          <span style="font-size: 22px; font-weight: 700">{{catName}}</span>
+        </sc-if>
+        <span style="color: #55524d; font-size: 15px; margin-left: 6px">{{levelTotal}} · {{periodLabel}}</span>
+      </div>
+      <div style="color: #55524d">{{hint}}</div>
+      <div style="position: relative; height: 470px; border-radius: 10px; overflow: hidden; background: #eeebe6">
+        <sc-for list="{{tiles}}" as="t" hint-placeholder-count="8">
+          <button type="button" onClick="{{t.pick}}" aria-label="{{t.aria}}" style="position: absolute; left: {{t.x}}%; top: {{t.y}}%; width: {{t.w}}%; height: {{t.h}}%; box-sizing: border-box; border: 2px solid #fbfaf8; border-radius: 8px; background: {{t.color}}; opacity: {{t.op}}; color: #fff; text-align: left; padding: 10px 12px; overflow: hidden; display: flex; flex-direction: column; gap: 2px; justify-content: flex-start">
+            <sc-if value="{{t.big}}" hint-placeholder-val="{{ true }}">
+              <span style="font-weight: 700; font-size: 14px; line-height: 1.2">{{t.name}}</span>
+              <span style="font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums">{{t.amt}}</span>
+              <span style="font-size: 12px; opacity: .9">{{t.share}}</span>
+            </sc-if>
+            <sc-if value="{{t.small}}" hint-placeholder-val="{{ false }}">
+              <span style="font-weight: 600; font-size: 11px; line-height: 1.2">{{t.name}}</span>
+            </sc-if>
+            <sc-if value="{{t.hasAlert}}" hint-placeholder-val="{{ false }}">
+              <span style="margin-top: auto; align-self: flex-start; background: #fff; color: #9a3412; border-radius: 10px; padding: 2px 8px; font-size: 11px; font-weight: 700">{{t.alertText}}</span>
+            </sc-if>
+          </button>
+        </sc-for>
+      </div>
+
+      <div style="background: #fff; border: 1px solid #e7e4df; border-radius: 10px; padding: 12px 14px">
+        <div style="display: flex; justify-content: space-between; color: #55524d; font-size: 12px; margin-bottom: 8px"><span>Month by month: click one to look at just that month</span><span>{{timelineLabel}}</span></div>
+        <div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; align-items: end; height: 92px">
+          <sc-for list="{{timeline}}" as="mo" hint-placeholder-count="12">
+            <button type="button" onClick="{{mo.pick}}" aria-label="{{mo.aria}}" style="height: 100%; border: 0; background: transparent; padding: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 3px">
+              <span style="display: block; height: {{mo.h}}%; background: {{mo.color}}; border-radius: 3px"></span>
+              <span style="font-size: 11px; color: #55524d; text-align: center; font-weight: {{mo.weight}}">{{mo.label}}</span>
+            </button>
+          </sc-for>
+        </div>
+      </div>
+    </section>
+
+    <aside style="flex: 1 1 300px; min-width: 0; background: #fff; border: 1px solid #e7e4df; border-radius: 10px; display: flex; flex-direction: column; max-height: 720px">
+      <div style="padding: 14px 16px; border-bottom: 1px solid #efece7">
+        <h2 style="margin: 0; font-size: 15px">{{panelTitle}}</h2>
+        <div style="color: #55524d; margin-top: 2px">{{panelSub}}</div>
+      </div>
+      <div style="overflow: auto; padding: 6px 8px">
+        <sc-for list="{{panelRows}}" as="p" hint-placeholder-count="8">
+          <button type="button" onClick="{{p.pick}}" style="width: 100%; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: center; border: 0; border-radius: 6px; padding: 8px; background: {{p.bg}}; text-align: left; color: #1c1b1a">
+            <span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 3px; background: {{p.color}}"></span>
+            <span style="min-width: 0">
+              <span style="display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{p.name}}</span>
+              <span style="display: block; color: #55524d; font-size: 12px">{{p.sub}}</span>
+            </span>
+            <span style="text-align: right; font-variant-numeric: tabular-nums">
+              <span style="display: block; font-weight: 600">{{p.amt}}</span>
+              <span style="display: block; font-size: 12px; color: {{p.deltaColor}}">{{p.delta}}</span>
+            </span>
+          </button>
+        </sc-for>
+      </div>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  data() {
+    if (this._d) return this._d;
+    var seed = 11;
+    var rnd = function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var dim = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    var cats = [
+      { id: 'housing', name: 'Housing', color: '#33507a' },
+      { id: 'groceries', name: 'Groceries', color: '#1f7a6e', base: 720, n: 6, m: ['Loblaws', 'Costco', 'No Frills', 'Farm Boy'], acct: 'Visa' },
+      { id: 'dining', name: 'Dining', color: '#c4532f', base: 360, n: 8, m: ['Tim Hortons', 'Starbucks', 'The Wren Bistro', 'Pizza Pizza', 'DoorDash'], acct: 'Visa' },
+      { id: 'utilities', name: 'Utilities', color: '#6f52a1' },
+      { id: 'transit', name: 'Transit', color: '#9a5f12', base: 220, n: 5, m: ['Presto', 'Petro-Canada', 'Uber'], acct: 'Visa' },
+      { id: 'shopping', name: 'Shopping', color: '#2f6fc0', base: 320, n: 4, m: ['Amazon.ca', 'Canadian Tire', 'Winners', 'IKEA'], acct: 'Visa' },
+      { id: 'subscriptions', name: 'Subscriptions', color: '#a33d6c' },
+      { id: 'health', name: 'Health', color: '#4f7d2c', base: 110, n: 2, m: ['Shoppers Drug Mart', 'Bayview Dental'], acct: 'Chequing' },
+      { id: 'travel', name: 'Travel', color: '#0d7590' },
+      { id: 'uncat', name: 'Uncategorized', color: '#5f6672', base: 70, n: 2, m: ['POS PURCHASE 4471', 'SQ *MARKET STALL', 'PAYPAL *8823'], acct: 'Chequing' },
+      { id: 'transfer', name: 'Transfer', color: '#8a8f98', excluded: true }
+    ];
+    var tx = [];
+    var add = function (m, day, merchant, cat, amt, acct) {
+      tx.push({ id: tx.length, m: m, day: day, merchant: merchant, cat: cat, amount: Math.round(amt * 100) / 100, acct: acct, date: months[m] + ' ' + day });
+    };
+    var factor = { dining: { 10: 1.5, 11: 1.2 }, shopping: { 10: 1.4, 11: 1.8 }, groceries: { 11: 1.25 } };
+    for (var m = 0; m < 12; m++) {
+      add(m, 1, 'Rent (Interac e-Transfer)', 'housing', 2100, 'Chequing');
+      add(m, 15, 'Square One Insurance', 'housing', 48.2, 'Chequing');
+      var winter = (m < 2 || m === 11) ? 1.45 : ((m >= 5 && m <= 7) ? 0.8 : 1);
+      add(m, 8, 'Hydro One', 'utilities', 95 * winter + rnd() * 12, 'Chequing');
+      add(m, 12, 'Enbridge Gas', 'utilities', (m < 3 || m > 9 ? 140 : 45) + rnd() * 15, 'Chequing');
+      add(m, 20, 'Rogers', 'utilities', 112.98, 'Chequing');
+      add(m, 3, 'Netflix', 'subscriptions', m >= 9 ? 18.99 : 16.49, 'Visa');
+      add(m, 9, 'Spotify', 'subscriptions', 11.99, 'Visa');
+      add(m, 22, 'iCloud+', 'subscriptions', 3.99, 'Visa');
+      add(m, 24, 'Scotia Visa payment', 'transfer', 1400 + rnd() * 900, 'Chequing');
+      cats.forEach(function (c) {
+        if (!c.n) return;
+        var f = (factor[c.id] && factor[c.id][m]) || 1;
+        var total = c.base * f * (0.85 + rnd() * 0.3);
+        for (var i = 0; i < c.n; i++) {
+          var acct = c.acct;
+          if (c.id === 'groceries' && rnd() < 0.3) acct = 'Chequing';
+          add(m, 1 + Math.floor(rnd() * (dim[m] - 1)), c.m[Math.floor(rnd() * c.m.length)], c.id, total / c.n * (0.5 + rnd()), acct);
+        }
+      });
+    }
+    add(2, 14, 'Air Canada', 'travel', 642.3, 'Visa'); add(2, 16, 'Airbnb', 'travel', 388, 'Visa');
+    add(6, 4, 'Air Canada', 'travel', 1284.6, 'Visa'); add(6, 6, 'Airbnb', 'travel', 912, 'Visa'); add(6, 9, 'Parks Canada', 'travel', 145, 'Visa');
+    add(9, 18, 'Uber', 'transit', 24.75, 'Visa'); add(9, 19, 'Uber', 'transit', 24.75, 'Visa');
+    add(10, 27, 'Best Buy', 'shopping', 1249.99, 'Visa');
+    tx.sort(function (a, b) { return (b.m - a.m) || (b.day - a.day); });
+    var catById = {}; cats.forEach(function (c) { catById[c.id] = c; });
+    var alerts = [
+      { id: 'a1', kind: 'Price increase', title: 'Netflix went up to $18.99', body: 'Was $16.49 until September (+15%).', cat: 'subscriptions', m: 9, merchant: 'Netflix' },
+      { id: 'a2', kind: 'Possible duplicate', title: 'Uber charged $24.75 twice', body: 'Oct 18 and Oct 19, same amount.', cat: 'transit', m: 9, merchant: 'Uber' },
+      { id: 'a3', kind: 'Category spike', title: 'Dining up sharply in November', body: 'Well above your 6-month average.', cat: 'dining', m: 10 },
+      { id: 'a4', kind: 'Unusual expense', title: 'Best Buy $1,249.99', body: 'Over 3× your typical Shopping purchase.', cat: 'shopping', m: 10, merchant: 'Best Buy' }
+    ];
+    this._d = { months: months, cats: cats, catById: catById, tx: tx, alerts: alerts };
+    return this._d;
+  }
+
+  isSpend(t) { return t.cat !== 'transfer'; }
+
+  money(n, cents) {
+    return '$' + n.toLocaleString('en-CA', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 });
+  }
+
+  layout(items, x, y, w, h, out) {
+    if (!items.length) return;
+    if (items.length === 1) { out.push({ it: items[0], x: x, y: y, w: w, h: h }); return; }
+    var total = items.reduce(function (a, i) { return a + i.v; }, 0), acc = 0, k = 0;
+    while (k < items.length - 1 && acc + items[k].v <= total / 2) { acc += items[k].v; k++; }
+    if (k === 0) { acc = items[0].v; k = 1; }
+    var a = items.slice(0, k), b = items.slice(k), f = acc / total;
+    if (w >= h) { this.layout(a, x, y, w * f, h, out); this.layout(b, x + w * f, y, w * (1 - f), h, out); }
+    else { this.layout(a, x, y, w, h * f, out); this.layout(b, x, y + h * f, w, h * (1 - f), out); }
+  }
+
+  renderVals() {
+    var d = this.data(), self = this, s = this.state || {};
+    var range = s.range || '3m', cat = s.cat || null, merch = s.merch || null;
+    var month = (typeof s.month === 'number') ? s.month : null;
+    var all12 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    var rm = month !== null ? [month] : (range === 'm' ? [11] : range === '3m' ? [9, 10, 11] : all12);
+    var pm = month !== null ? (month > 0 ? [month - 1] : []) : (range === 'm' ? [10] : range === '3m' ? [6, 7, 8] : []);
+    var spendTx = d.tx.filter(this.isSpend);
+    var inR = spendTx.filter(function (t) { return rm.indexOf(t.m) >= 0; });
+    var inP = spendTx.filter(function (t) { return pm.indexOf(t.m) >= 0; });
+    var sum = function (list) { return list.reduce(function (a, t) { return a + t.amount; }, 0); };
+    var periodLabel = month !== null ? d.months[month] + ' 2026' : (range === 'm' ? 'Dec 2026' : range === '3m' ? 'Oct–Dec 2026' : 'Jan–Dec 2026');
+    var deltaOf = function (now, before) {
+      if (!before) return { t: pm.length ? 'new' : '', c: '#55524d' };
+      var p = Math.round((now / before - 1) * 100);
+      return { t: (p >= 0 ? '+' : '') + p + '% vs before', c: p > 15 ? '#b4410e' : '#55524d' };
+    };
+    var alertsIn = d.alerts.filter(function (a) { return rm.indexOf(a.m) >= 0; });
+    var items, levelTotal, panelRows, panelTitle, panelSub, hint;
+    if (!cat) {
+      items = d.cats.filter(function (c) { return !c.excluded; }).map(function (c) {
+        var list = inR.filter(function (t) { return t.cat === c.id; });
+        return { key: c.id, name: c.name, color: c.color, v: sum(list), n: list.length, prev: sum(inP.filter(function (t) { return t.cat === c.id; })),
+          alerts: alertsIn.filter(function (a) { return a.cat === c.id; }).length };
+      });
+      hint = 'Each block is a Category, sized by Spend. Click one to see its merchants.';
+    } else {
+      var byM = {};
+      inR.filter(function (t) { return t.cat === cat; }).forEach(function (t) {
+        var m = byM[t.merchant] || (byM[t.merchant] = { key: t.merchant, name: t.merchant, color: d.catById[cat].color, v: 0, n: 0, prev: 0, alerts: 0 });
+        m.v += t.amount; m.n++;
+      });
+      inP.filter(function (t) { return t.cat === cat && byM[t.merchant]; }).forEach(function (t) { byM[t.merchant].prev += t.amount; });
+      alertsIn.forEach(function (a) { if (a.merchant && byM[a.merchant]) byM[a.merchant].alerts++; });
+      items = Object.keys(byM).map(function (k) { return byM[k]; });
+      hint = 'Each block is a merchant in ' + d.catById[cat].name + '. Click one to see its transactions.';
+    }
+    items = items.filter(function (i) { return i.v > 0; }).sort(function (a, b) { return b.v - a.v; });
+    var tot = items.reduce(function (a, i) { return a + i.v; }, 0) || 1;
+    var rects = []; this.layout(items, 0, 0, 160, 100, rects);
+    var tiles = rects.map(function (r) {
+      var i = r.it, area = (r.w / 160) * (r.h / 100);
+      var dim = cat && merch && merch !== i.key;
+      return { x: r.x / 160 * 100, y: r.y, w: r.w / 160 * 100, h: r.h, color: i.color, op: dim ? 0.45 : (cat ? 0.6 + 0.4 * (i.v / items[0].v) : 1),
+        name: i.name, amt: self.money(i.v), share: Math.round(i.v / tot * 100) + '% · ' + i.n + ' transactions',
+        big: area > 0.03, small: area <= 0.03 && area > 0.008, hasAlert: i.alerts > 0 && area > 0.008, alertText: i.alerts + (i.alerts > 1 ? ' alerts' : ' alert'),
+        aria: i.name + ', ' + self.money(i.v),
+        pick: function () { if (!cat) self.setState({ cat: i.key, merch: null }); else self.setState({ merch: merch === i.key ? null : i.key }); } };
+    });
+    if (cat && merch) {
+      var txs = inR.filter(function (t) { return t.cat === cat && t.merchant === merch; });
+      panelTitle = merch; panelSub = txs.length + ' transactions · ' + this.money(sum(txs), true);
+      panelRows = txs.map(function (t) {
+        return { name: t.date, sub: t.acct === 'Visa' ? 'Scotia Momentum Visa' : 'Chequing', amt: self.money(t.amount, true), delta: '', deltaColor: '#55524d', color: d.catById[cat].color, bg: 'transparent',
+          pick: function () {} };
+      });
+    } else {
+      panelTitle = cat ? 'Merchants' : 'Categories';
+      panelSub = 'Compared with the period before';
+      panelRows = items.map(function (i) {
+        var dl = deltaOf(i.v, i.prev);
+        return { name: i.name, sub: i.n + ' transactions · ' + Math.round(i.v / tot * 100) + '%', amt: self.money(i.v), delta: dl.t, deltaColor: dl.c, color: i.color, bg: 'transparent',
+          pick: function () { if (!cat) self.setState({ cat: i.key, merch: null }); else self.setState({ merch: i.key }); } };
+      });
+    }
+    var monthTotals = all12.map(function (m) { return sum(spendTx.filter(function (t) { return t.m === m && (!cat || t.cat === cat); })); });
+    var maxM = Math.max.apply(null, monthTotals) || 1;
+    var timeline = all12.map(function (m) {
+      var on = rm.indexOf(m) >= 0;
+      return { label: d.months[m], h: Math.max(3, monthTotals[m] / maxM * 82), color: on ? (cat ? d.catById[cat].color : '#1c1b1a') : '#d6d2cb', weight: on ? 700 : 400,
+        aria: d.months[m] + ': ' + self.money(monthTotals[m]), pick: function () { self.setState({ month: month === m ? null : m, merch: null }); } };
+    });
+    var ranges = [['m', 'This month'], ['3m', 'Last 3 months'], ['12m', 'Last 12 months']].map(function (o) {
+      var on = o[0] === range && month === null;
+      return { label: o[1], bg: on ? '#1c1b1a' : '#fff', fg: on ? '#fff' : '#1c1b1a', border: on ? '#1c1b1a' : '#d6d2cb', pick: function () { self.setState({ range: o[0], month: null, merch: null }); } };
+    });
+    return {
+      ranges: ranges, alertCount: d.alerts.length, inCat: !!cat, catName: cat ? d.catById[cat].name : '',
+      crumbColor: cat ? '#0a5bc4' : '#1c1b1a', goTop: function () { self.setState({ cat: null, merch: null }); },
+      levelTotal: this.money(tot), periodLabel: periodLabel, hint: hint, tiles: tiles,
+      timeline: timeline, timelineLabel: cat ? d.catById[cat].name + ' only' : 'All Spend',
+      panelTitle: panelTitle, panelSub: panelSub, panelRows: panelRows
+    };
+  }
+}
+</script>
+</body>
+</html>
