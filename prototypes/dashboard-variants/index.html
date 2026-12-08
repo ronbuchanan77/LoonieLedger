@@ -82,6 +82,41 @@ tr.hl td{background:#eef4fd}
 .fld{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#55524d}
 .fld input,.fld select{font-size:16px;padding:7px 9px;border:1px solid #d6d2cb;border-radius:7px;background:#fff;color:#1c1b1a;min-height:40px}
 @media(max-width:600px){.arow{grid-template-columns:1fr}.hide-s{display:none}}
+/* transactions and rules */
+.inp{font-size:16px;padding:7px 9px;border:1px solid #d6d2cb;border-radius:7px;background:#fff;color:#1c1b1a;min-height:40px;width:100%}
+.lbl{font-size:12px;font-weight:600;color:#55524d;margin-bottom:4px}
+.chip{display:inline-flex;align-items:center;background:#e9eef6;color:#23406b;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600;white-space:nowrap;margin:1px 0}
+.chip button{border:0;background:transparent;color:#23406b;padding:0 0 0 6px;font-size:15px;line-height:1;min-height:24px;min-width:20px}
+.tagcard{display:flex;flex-direction:column;align-items:flex-start;gap:1px;border:1px solid #d6d2cb;background:#fff;border-radius:10px;padding:8px 12px;min-width:130px;text-align:left}
+.tagcard b{color:#23406b}.tagcard.on{border-color:#23406b;box-shadow:inset 0 0 0 1px #23406b;background:#f3f6fb}
+.pill.sm2{min-height:32px;padding:4px 10px;font-size:12px}
+.ttab td{padding:7px 10px}.ttab th{padding:9px 10px}
+.cb{width:20px;height:20px}
+select.sm{font-size:16px;padding:3px 6px;border:1px solid #d6d2cb;border-radius:6px;background:#fff;color:#1c1b1a;max-width:160px;min-height:34px}
+.tname{border:0;background:transparent;padding:4px 0;text-align:left;font-weight:600;color:#1c1b1a;text-decoration:underline;text-decoration-color:#c9c3b9;text-underline-offset:3px}
+.insp{flex:1 1 330px;align-self:flex-start;position:sticky;top:66px;max-height:calc(100vh - 80px);overflow:auto}
+.bulk{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;background:#1c1b1a;color:#fff;border-radius:12px;padding:10px 14px;position:sticky;top:60px;z-index:4}
+.bulk .fld{color:#d6d2cb}.bulk .link{color:#9cc3ff}
+.sugg{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#eef4fd;border:1px solid #bcd3f5;border-radius:12px;padding:10px 14px}
+.stat{padding:10px 16px;flex:1 1 160px}.stat b{font-size:22px}
+.rrow{display:grid;grid-template-columns:34px 48px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid #f0ede8}
+.rrow.sel{background:#eef4fd}.rrow.off .rbody{opacity:.55}
+.rbody{border:0;background:transparent;text-align:left;padding:4px 0;min-height:44px}
+.ord{display:flex;flex-direction:column;gap:3px}.ord button{border:1px solid #d6d2cb;background:#fff;border-radius:5px;padding:0;width:32px;height:24px;font-size:10px;color:#55524d}.ord button:disabled{opacity:.3}
+.sw{position:relative;display:inline-block;width:44px;height:26px}.sw input{opacity:0;position:absolute;inset:0;margin:0;cursor:pointer;z-index:1}
+.sw span{position:absolute;inset:0;background:#d6d2cb;border-radius:13px;transition:background .15s}.sw span:after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
+.sw input:checked+span{background:#1f7a4d}.sw input:checked+span:after{transform:translateX(18px)}.sw input:focus-visible+span{outline:2px solid #0a64d8;outline-offset:2px}
+.cond{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px;gap:6px;align-items:center;margin-bottom:6px}
+.cond select,.cond input,.fld select{font-size:16px;padding:6px 8px;border:1px solid #d6d2cb;border-radius:7px;background:#fff;color:#1c1b1a;min-height:40px;width:100%}
+.x{border:1px solid #d6d2cb;background:#fff;border-radius:7px;min-height:40px;font-size:18px;color:#55524d}.x:disabled{opacity:.35}
+.cbx{display:flex;gap:8px;align-items:flex-start}.cbx input{width:20px;height:20px;margin:0;flex:none}
+.pv{background:#f7f6f4;border-radius:10px;padding:10px 12px}
+.pvl{margin-top:6px}.pvr{display:grid;grid-template-columns:54px minmax(0,1fr);gap:2px 8px;padding:6px 0;border-top:1px solid #e7e4df;font-size:12px}
+.warnl{margin-top:6px;color:#9a3412;font-size:12px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1c1b1a;color:#fff;border-radius:10px;padding:10px 16px;z-index:9;max-width:90vw}
+@media(max-width:1100px){.hide-m{display:none}}
+.cond input,.cond select[data-rc="v"]{grid-column:1/3}.cond .x{grid-row:1;grid-column:3}
+#redit{scroll-margin-top:120px}
 </style>
 </head>
 <body>
@@ -169,7 +204,6 @@ const toronto = [[9,6,'Air Canada','travel',612.40],[9,7,'Fairmont Royal York','
 const linkedin = [0,1,2,3,4,5,6,7,8,9,10,11].map(m => addTx(m, 5, 'LinkedIn Premium', 'subscriptions', 39.99, 'Visa'));
 D.tx.sort((a, b) => (b.m - a.m) || (b.day - a.day));
 const REASONS = { work: 'Work expense', paid_back: 'Paid back by someone else', not_mine: 'Not mine', other: 'Other' };
-const RULE_EX = 'Rule: LINKEDIN → Exclude, Work expense';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sum = l => l.reduce((a, t) => a + t.amount, 0);
 const pl = (n, w) => n + ' ' + (w || 'transaction') + (n === 1 ? '' : 's');
@@ -204,7 +238,6 @@ const S = { page: 'spend',
   ex: {}, pick: null,
   trip: { acct: 'Visa', from: '2026-08-11', to: '2026-08-16', tick: {} } };
 toronto.forEach(t => S.ex[t.id] = { reason: 'work', note: 'Toronto trip', by: 'you', on: 'Oct 14' });
-linkedin.forEach(t => S.ex[t.id] = { reason: 'work', note: '', by: 'rule', on: 'at import' });
 const counted = t => isSpend(t) && !S.ex[t.id];
 const stOf = a => (S.st[a.id] || ['open'])[0];
 const visible = () => D.tx.filter(t => loaded[t.acct + ':' + t.m]);
@@ -212,6 +245,348 @@ const months = (range, month) => month !== null ? [month] : range === 'm' ? [11]
 const prior = (range, month) => month !== null ? (month > 0 ? [month-1] : []) : range === 'm' ? [10] : range === '3m' ? [6,7,8] : [];
 const plabel = (range, month) => month !== null ? D.months[month] + ' 2026' : range === 'm' ? 'Dec 2026' : range === '3m' ? 'Oct–Dec 2026' : 'Jan–Dec 2026';
 const RANGES = [['m','This month'],['3m','Last 3 months'],['12m','Last 12 months']];
+// ---------- Rules, Tags and the Transactions screen ----------
+const TX = {}; D.tx.forEach(t => { TX[t.id] = t; });
+const RAW = { 'Loblaws': 'LOBLAWS #1032 TORONTO ON', 'Costco': 'COSTCO WHOLESALE W535', 'No Frills': "NOFRILLS SAM'S #3611", 'Farm Boy': 'FARM BOY #27 TORONTO',
+  'Tim Hortons': 'TIM HORTONS #2214', 'Starbucks': 'STARBUCKS 04512 TORONTO', 'DoorDash': 'DOORDASH*DASHPASS', 'Pizza Pizza': 'PIZZA PIZZA #188', 'The Wren Bistro': 'SQ *THE WREN BISTRO',
+  'Presto': 'PRESTO AUTOLOAD', 'Petro-Canada': 'PETRO-CANADA 0317', 'Uber': 'UBER *TRIP HELP.UBER.COM', 'Amazon.ca': 'AMZN MKTP CA*2K4L19', 'Canadian Tire': 'CANADIAN TIRE #0123',
+  'Winners': 'WINNERS #2011', 'IKEA': 'IKEA ETOBICOKE', 'Netflix': 'NETFLIX.COM', 'Spotify': 'SPOTIFY P1A2B3C4', 'iCloud+': 'APPLE.COM/BILL', 'LinkedIn Premium': 'LINKEDIN P8812 LNKD.IN',
+  'Rent (Interac e-Transfer)': 'INTERAC E-TRANSFER TO J. MARTIN', 'Square One Insurance': 'SQUARE ONE INS PAP', 'Scotia Visa payment': 'MB-CREDIT CARD/LOC PAY. 4417',
+  'Hydro One': 'HYDRO ONE NETWORKS PAP', 'Enbridge Gas': 'ENBRIDGE GAS PAP', 'Rogers': 'ROGERS ******9921 PAP', 'Shoppers Drug Mart': 'SHOPPERS DRUG MART #0841', 'Bayview Dental': 'BAYVIEW DENTAL CENTRE',
+  'Air Canada': 'AIR CANADA 0142118', 'Airbnb': 'AIRBNB * HMQ2X8', 'Parks Canada': 'PARKS CANADA RESERV', 'Best Buy': 'BEST BUY #962' };
+D.tx.forEach(t => { t.orig = t.cat; t.name0 = t.merchant; t.raw = RAW[t.merchant] || t.merchant.toUpperCase(); t.tags = []; t.hits = []; });
+
+const FIELDS = { merchant: 'Merchant', raw: 'Bank description', amount: 'Amount', account: 'Account' };
+const OPS = { merchant: [['is', 'is any of'], ['contains', 'contains'], ['starts', 'starts with']], amount: [['gt', 'is over'], ['lt', 'is under'], ['eq', 'is exactly']], account: [['is', 'is']] };
+OPS.raw = OPS.merchant;
+const vals = v => String(v).split(',').map(x => x.trim()).filter(Boolean);
+const normTag = s => s.trim().replace(/^#+/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const parseTags = s => [...new Set(String(s).split(/[,\s]+/).map(normTag).filter(Boolean))];
+let SEQ = 0, RID = 0;
+const stmtSeq = t => (loaded[t.acct + ':' + t.m] || {}).seq || 0;
+function condMatch(c, t) {
+  if (c.f === 'account') return t.acct === c.v;
+  if (c.f === 'amount') { const n = parseFloat(c.v); if (isNaN(n)) return false; return c.op === 'gt' ? t.amount > n : c.op === 'lt' ? t.amount < n : Math.abs(t.amount - n) < .005; }
+  const text = (c.f === 'merchant' ? t.name0 : t.raw).toLowerCase(), vs = vals(c.v.toLowerCase());
+  if (!vs.length) return false;
+  return c.op === 'is' ? vs.includes(text) : c.op === 'starts' ? vs.some(v => text.startsWith(v)) : vs.some(v => text.includes(v));
+}
+const condsMatch = (r, t) => { const cs = r.conds.filter(c => String(c.v).trim()); return cs.length > 0 && (r.any ? cs.some(c => condMatch(c, t)) : cs.every(c => condMatch(c, t))); };
+const ruleApplies = (r, t) => r.on && (r.past || stmtSeq(t) > r.seq) && condsMatch(r, t);
+// One pass of the Rules, top to bottom. The first Rule that sets a Category wins; Tags add up; Stop ends the pass.
+function outcome(t, rules) {
+  const o = { cat: null, catRule: null, tags: [], ex: null, exRule: null, name: null, hits: [] };
+  for (const r of rules) {
+    if (!ruleApplies(r, t)) continue;
+    o.hits.push(r.id);
+    if (r.cat && !o.cat) { o.cat = r.cat; o.catRule = r.id; }
+    r.tags.forEach(x => { if (!o.tags.includes(x)) o.tags.push(x); });
+    if (r.rename && !o.name) o.name = r.rename;
+    if (r.exclude && !o.ex) { o.ex = r.exclude; o.exRule = r.id; }
+    if (r.stop) break;
+  }
+  const add = S.tagAdd[t.id] || [], rm = S.tagRm[t.id] || [];
+  o.tags = [...new Set(o.tags.concat(add))].filter(x => !rm.includes(x));
+  o.finalCat = S.mcat[t.id] || o.cat || 'uncat';
+  o.finalName = o.name || t.name0;
+  const mine = S.ex[t.id] && S.ex[t.id].by !== 'rule' ? S.ex[t.id] : null;
+  o.finalEx = mine || (o.ex && !S.keepIn[t.id] ? { reason: o.ex, note: '', by: 'rule', rule: o.exRule, on: 'at import' } : null);
+  return o;
+}
+function applyRules() {
+  D.tx.forEach(t => {
+    const o = outcome(t, S.rules);
+    t.cat = o.finalCat; t.rule = S.mcat[t.id] ? null : o.catRule; t.hits = o.hits; t.tags = o.tags; t.merchant = o.finalName;
+    if (o.finalEx) S.ex[t.id] = o.finalEx; else delete S.ex[t.id];
+  });
+}
+const ruleBy = id => S.rules.find(r => r.id === id);
+const ruleName = id => { const r = ruleBy(id); return r ? r.name : 'a deleted Rule'; };
+const mkRule = r => Object.assign({ id: 'r' + (++RID), name: '', conds: [], any: false, cat: '', tags: [], rename: '', exclude: '', stop: false, on: true, starter: false, past: true, seq: 0 }, r);
+
+// Starter Rules: added once on first launch, then entirely yours
+const STARTER = (() => {
+  const L = [{ name: 'LinkedIn is a work expense', conds: [{ f: 'merchant', op: 'is', v: 'LinkedIn Premium' }], cat: 'subscriptions', exclude: 'work' },
+    { name: 'Card payments are Transfers', conds: [{ f: 'raw', op: 'contains', v: 'CREDIT CARD/LOC PAY, PAYMENT FROM' }], cat: 'transfer', stop: true }];
+  SPEND.filter(c => c.id !== 'uncat').forEach(c => {
+    const ms = [...new Set(D.tx.filter(t => t.orig === c.id && t.name0 !== 'LinkedIn Premium').map(t => t.name0))].sort();
+    if (ms.length) L.push({ name: c.name + ' merchants', conds: [{ f: 'merchant', op: 'is', v: ms.join(', ') }], cat: c.id, tags: c.id === 'subscriptions' ? ['recurring'] : [] });
+  });
+  return L.map((r, i) => mkRule(Object.assign({ id: 's' + i, starter: true }, r)));
+})();
+const clone = r => JSON.parse(JSON.stringify(r));
+S.rules = [mkRule({ id: 'u1', name: 'Dentist receipts for taxes', conds: [{ f: 'merchant', op: 'is', v: 'Bayview Dental' }], tags: ['tax-deductible'] })].concat(STARTER.map(clone));
+S.mcat = {}; S.tagAdd = {}; S.tagRm = {}; S.keepIn = {};
+D.tx.filter(t => t.m === 6 && t.orig === 'travel').forEach(t => S.tagAdd[t.id] = ['vacation-2026']);
+S.tx = { q: '', f: 'all', acct: 'all', cat: 'all', tag: null, sel: {}, open: null, limit: 120, suggest: null, ren: null, pick: false };
+S.ru = { edit: null, del: false };
+applyRules();
+if (D.tx.some(t => t.cat !== t.orig)) console.error('Starter Rules do not reproduce the sample Categories');
+
+const catOpts = (sel, blank) => (blank ? `<option value="">${blank}</option>` : '') + D.cats.map(c => `<option value="${c.id}"${c.id === sel ? ' selected' : ''}>${c.name}</option>`).join('');
+const chip = (x, rm) => `<span class="chip">#${esc(x)}${rm ? `<button data-a="tagrm" data-v="${rm}|${esc(x)}" aria-label="Remove tag ${esc(x)}">×</button>` : ''}</span>`;
+function allTags() {
+  const by = {};
+  visible().forEach(t => t.tags.forEach(x => { const o = by[x] || (by[x] = { tag: x, n: 0, amt: 0 }); o.n++; if (counted(t)) o.amt += t.amount; }));
+  S.rules.forEach(r => r.tags.forEach(x => by[x] || (by[x] = { tag: x, n: 0, amt: 0 })));
+  return Object.values(by).sort((a, b) => b.amt - a.amt);
+}
+function whyCat(t) {
+  if (S.mcat[t.id]) return { k: 'you', html: `You set this. <button class="link" data-a="catreset" data-v="${t.id}">Go back to what the Rules say</button>` };
+  if (t.rule) return { k: 'rule', html: `From Rule <button class="link" data-a="redit" data-v="${t.rule}">${esc(ruleName(t.rule))}</button>` };
+  return { k: 'none', html: `No Rule matches. <button class="link" data-a="rfrom" data-v="${t.id}">Create a Rule for ${esc(t.name0)}</button>` };
+}
+
+function txFiltered() {
+  const X = S.tx, q = X.q.trim().toLowerCase();
+  return visible().filter(t => (X.f === 'all' || (X.f === 'uncat' && t.cat === 'uncat') || (X.f === 'excluded' && S.ex[t.id]) || (X.f === 'transfer' && t.cat === 'transfer'))
+    && (X.acct === 'all' || t.acct === X.acct) && (X.cat === 'all' || t.cat === X.cat) && (!X.tag || t.tags.includes(X.tag))
+    && (!q || [t.merchant, t.raw, D.catById[t.cat].name, t.date, t.amount.toFixed(2)].concat(t.tags.map(x => '#' + x)).join(' ').toLowerCase().includes(q)));
+}
+function txListHTML() {
+  const X = S.tx, l = txFiltered(), shown = l.slice(0, X.limit), allSel = shown.length && shown.every(t => X.sel[t.id]);
+  const n = Object.keys(X.sel).length;
+  return `<div class="muted" style="padding:10px 14px;font-size:12px">${pl(l.length)} · ${money(sum(l.filter(counted)), true)} Spend${l.some(t => !counted(t)) ? ` (${l.filter(t => !counted(t)).length} Excluded or Transfers not counted)` : ''}</div>
+    <div class="scroll"><table class="ttab" style="min-width:760px"><thead><tr><th style="width:34px"><input type="checkbox" class="cb" data-selall="1"${allSel ? ' checked' : ''} aria-label="Select all shown"></th><th>Date</th><th>Merchant</th><th>Category</th><th>Tags</th><th class="hide-m">Account</th><th style="text-align:right">Amount</th></tr></thead><tbody>
+    ${shown.map(t => { const e = S.ex[t.id], w = S.mcat[t.id] ? 'You' : t.rule ? 'Rule' : t.cat === 'uncat' ? 'No Rule' : '';
+      return `<tr id="tr-${t.id}" class="${X.open === t.id ? 'hl' : ''}">
+      <td><input type="checkbox" class="cb" data-sel="${t.id}"${X.sel[t.id] ? ' checked' : ''} aria-label="Select ${esc(t.merchant)} ${t.date}"></td>
+      <td class="num muted">${t.date}</td>
+      <td><button class="tname" data-a="txopen" data-v="${t.id}">${esc(t.merchant)}</button>${t.raw !== t.merchant.toUpperCase() ? `<div class="muted" style="font-size:11px;overflow-wrap:anywhere">${esc(t.raw)}</div>` : ''}</td>
+      <td><select class="sm" data-setcat="${t.id}" aria-label="Category for ${esc(t.merchant)} ${t.date}">${catOpts(t.cat)}</select><div style="font-size:11px;color:${w === 'No Rule' ? '#9a3412' : '#7a756e'}">${w === 'You' ? 'Set by you' : w === 'Rule' ? 'By Rule' : w}</div></td>
+      <td>${t.tags.map(x => chip(x)).join(' ')}</td>
+      <td class="hide-m muted" style="font-size:12px">${t.acct === 'Visa' ? 'Visa ··4417' : 'Chequing ··0921'}</td>
+      <td class="num" style="text-align:right"><span class="${e ? 'ex' : ''}">${money(t.amount, true)}</span>${e ? `<div style="font-size:11px" class="muted">Excluded</div>` : t.cat === 'transfer' ? '<div style="font-size:11px" class="muted">Transfer</div>' : ''}</td></tr>`; }).join('')}
+    </tbody></table></div>
+    ${l.length > shown.length ? `<div style="padding:12px;text-align:center"><button class="btn" data-a="txmore">Show ${Math.min(120, l.length - shown.length)} more of ${l.length - shown.length}</button></div>` : ''}
+    ${!l.length ? '<div class="muted" style="padding:24px;text-align:center">No transactions match.</div>' : ''}`;
+}
+function txInspector(t) {
+  const e = S.ex[t.id], why = whyCat(t), X = S.tx, tags = allTags().map(x => x.tag).filter(x => !t.tags.includes(x)).slice(0, 6);
+  const ruleTags = outcome(t, S.rules); // for "from Rule" labels
+  return `<aside class="card insp">
+    <div style="padding:14px 16px;border-bottom:1px solid #efece7;display:flex;gap:10px;justify-content:space-between;align-items:flex-start">
+      <div><h2 style="font-size:17px">${esc(t.merchant)}</h2><div class="muted">${t.date}, 2026 · ${acctName(t.acct)}</div></div>
+      <div style="text-align:right"><div class="num ${e ? 'ex' : ''}" style="font-size:20px;font-weight:700">${money(t.amount, true)}</div><button class="link" data-a="txclose">Close</button></div></div>
+    <div style="padding:12px 16px;display:flex;flex-direction:column;gap:14px">
+      <div><div class="lbl">On the statement</div><code style="font-size:12px;overflow-wrap:anywhere">${esc(t.raw)}</code>${t.merchant !== t.name0 ? `<div class="muted" style="font-size:12px">Shown as “${esc(t.merchant)}” by a Rule</div>` : ''}</div>
+      <label class="fld">Category<select data-setcat="${t.id}">${catOpts(t.cat)}</select></label>
+      <div class="muted" style="font-size:12px;margin-top:-8px">${why.html}</div>
+      <div><div class="lbl">Tags</div>
+        <div class="row" style="gap:6px;margin:4px 0 8px">${t.tags.length ? t.tags.map(x => chip(x, t.id) + (ruleTags.hits.some(id => (ruleBy(id) || { tags: [] }).tags.includes(x)) && !(S.tagAdd[t.id] || []).includes(x) ? '<span class="muted" style="font-size:11px;align-self:center">from Rule</span>' : '')).join('') : '<span class="muted">No Tags</span>'}</div>
+        <div class="row" style="gap:6px;flex-wrap:nowrap"><input id="ti-tag" class="inp" placeholder="Add a Tag, e.g. vacation-2026" list="taglist" autocapitalize="off" autocomplete="off"><button class="btn" data-a="tagadd" data-v="${t.id}">Add</button></div>
+        <datalist id="taglist">${allTags().map(x => `<option value="${esc(x.tag)}">`).join('')}</datalist>
+        ${tags.length ? `<div class="row" style="gap:6px;margin-top:8px">${tags.map(x => `<button class="pill sm2" data-a="tagadd" data-v="${t.id}|${esc(x)}">+ #${esc(x)}</button>`).join('')}</div>` : ''}</div>
+      <div><div class="lbl">Spend</div>${e ? `<div><span class="tag">Excluded · ${REASONS[e.reason]}${e.note ? ' · ' + esc(e.note) : ''}</span> <span class="muted" style="font-size:12px">${e.by === 'rule' ? 'by Rule ' + esc(ruleName(e.rule)) : 'by you, ' + e.on}</span></div><button class="link" data-a="putback" data-v="${t.id}">Put back into Spend</button>`
+        : t.cat === 'transfer' ? '<div class="muted">A Transfer, so never counted as Spend.</div>'
+        : `<div class="muted">Counted as Spend.</div>${X.pick ? `<div class="reasons" style="padding-left:0">${Object.keys(REASONS).map(r => `<button data-a="exclude" data-v="${t.id}:${r}">${REASONS[r]}</button>`).join('')}<button class="link" data-a="txexcancel">Cancel</button></div>` : `<button class="link" style="padding-left:0" data-a="txexpick">Exclude from Spend…</button>`}`}</div>
+      ${t.hits.length ? `<div><div class="lbl">Rules that matched, in order</div>${t.hits.map(id => `<div><button class="link" style="padding:3px 0" data-a="redit" data-v="${id}">${esc(ruleName(id))}</button></div>`).join('')}</div>` : ''}
+      <button class="btn" data-a="rfrom" data-v="${t.id}">Create a Rule from this…</button>
+    </div></aside>`;
+}
+function viewTransactions() {
+  const X = S.tx, vis = visible(), unc = vis.filter(t => t.cat === 'uncat').length, exn = vis.filter(t => S.ex[t.id]).length;
+  const tags = allTags(), n = Object.keys(X.sel).length, open = X.open !== null ? TX[X.open] : null, sg = X.suggest;
+  return `<div class="page" style="display:flex;flex-direction:column;gap:14px;max-width:1400px;margin:0 auto">
+    <div><h1 style="font-size:22px">Transactions</h1><div class="muted" style="margin-top:4px">Every transaction from your Statements. Fix a Category, add Tags, or Exclude something. Changes you make by hand are never overwritten by Rules.</div></div>
+    <section class="card" style="padding:12px 14px"><div class="row" style="align-items:center;justify-content:space-between;gap:8px"><h2 style="font-size:15px">Tags</h2><span class="muted" style="font-size:12px">Tags group Spend across Categories. A transaction can have several. Tap one to filter.</span></div>
+      <div class="row" style="gap:8px;margin-top:10px">${tags.map(x => `<button class="tagcard${X.tag === x.tag ? ' on' : ''}" data-a="txtag" data-v="${esc(x.tag)}"><b>#${esc(x.tag)}</b><span class="num">${money(x.amt)}</span><span class="muted" style="font-size:11px">${pl(x.n)}</span></button>`).join('')}</div>
+      ${X.tag ? `<div class="row" style="gap:8px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid #f0ede8">${X.ren ? `<label class="fld" style="flex:0 1 260px">Rename #${esc(X.tag)} everywhere, including Rules<input id="tag-ren" class="inp" value="${esc(X.tag)}" autocapitalize="off"></label><button class="btn pri" data-a="tagrensave" style="align-self:flex-end">Rename</button><button class="link" data-a="tagrencancel" style="align-self:flex-end">Cancel</button>`
+        : `<span>Showing <b>#${esc(X.tag)}</b></span><button class="link" data-a="tagren">Rename…</button><button class="link" style="color:#b42318" data-a="tagdel">Remove from all transactions</button><button class="link" data-a="txtag" data-v="${esc(X.tag)}">Show all</button>`}</div>` : ''}
+    </section>
+    ${sg ? `<div class="sugg"><span>You moved <b>${esc(sg.name)}</b> to <b>${D.catById[sg.cat].name}</b>. Do the same for every ${esc(sg.name)}, now and in future Statements?</span><span class="row" style="gap:6px"><button class="btn pri" data-a="rfromsg">Create a Rule…</button><button class="btn" data-a="nosugg">Just this one</button></span></div>` : ''}
+    <div class="row" style="gap:10px;align-items:flex-end">
+      <label class="fld" style="flex:1 1 220px">Search<input id="tx-q" class="inp" type="search" placeholder="Merchant, description, #tag or amount" value="${esc(X.q)}" autocapitalize="off" autocomplete="off"></label>
+      <div class="seg" role="group" aria-label="Show">${[['all', 'All'], ['uncat', `Uncategorized · ${unc}`], ['excluded', `Excluded · ${exn}`], ['transfer', 'Transfers']].map(o => `<button class="${X.f === o[0] ? 'on' : ''}" data-a="txf" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>
+      <label class="fld">Account<select data-txf="acct"><option value="all">All Accounts</option>${ACCTS.map(a => `<option value="${a.id}"${X.acct === a.id ? ' selected' : ''}>${a.name}</option>`).join('')}</select></label>
+      <label class="fld">Category<select data-txf="cat"><option value="all">All Categories</option>${catOpts(X.cat)}</select></label>
+    </div>
+    ${n ? `<div class="bulk"><b>${n} selected</b>
+      <label class="fld">Set Category<select id="bk-cat"><option value="">Choose…</option>${catOpts('')}</select></label>
+      <span class="row" style="gap:6px;align-items:flex-end;flex-wrap:nowrap"><label class="fld">Add a Tag<input id="bk-tag" class="inp" list="taglist2" placeholder="e.g. vacation-2026" autocapitalize="off" autocomplete="off" style="width:180px"></label><button class="btn" data-a="bktag">Add</button></span>
+      <datalist id="taglist2">${tags.map(x => `<option value="${esc(x.tag)}">`).join('')}</datalist>
+      <span class="row" style="gap:6px;align-items:flex-end;flex-wrap:nowrap"><label class="fld">Exclude as<select id="bk-ex">${Object.keys(REASONS).map(r => `<option value="${r}">${REASONS[r]}</option>`).join('')}</select></label><button class="btn" data-a="bkex">Exclude</button></span>
+      <button class="link" data-a="bkclear" style="align-self:flex-end">Clear selection</button></div>` : ''}
+    <div class="row" style="gap:16px;align-items:flex-start">
+      <section class="card" style="flex:999 1 560px;overflow:hidden" id="tx-list">${txListHTML()}</section>
+      ${open ? txInspector(open) : ''}
+    </div>
+  </div>`;
+}
+
+// ---------- Rules screen ----------
+const condText = c => { const op = (OPS[c.f].find(o => o[0] === c.op) || OPS[c.f][0])[1];
+  if (c.f === 'account') return `Account is ${ACCTS.find(a => a.id === c.v) ? acctName(c.v) : '…'}`;
+  if (c.f === 'amount') return `Amount ${op} ${c.v ? money(+c.v, true) : '…'}`;
+  const vs = vals(c.v); return `${FIELDS[c.f]} ${op} ${vs.length ? vs.slice(0, 3).map(v => '“' + esc(v) + '”').join(', ') + (vs.length > 3 ? ` and ${vs.length - 3} more` : '') : '…'}`; };
+const thenText = r => [r.cat ? `<span class="dot" style="background:${D.catById[r.cat].color};margin-right:3px"></span>${D.catById[r.cat].name}` : '', r.tags.map(x => '#' + esc(x)).join(' '), r.rename ? `show as “${esc(r.rename)}”` : '', r.exclude ? `Exclude (${REASONS[r.exclude]})` : '', r.stop ? 'then stop' : ''].filter(Boolean).join(' · ') || '<i>does nothing yet</i>';
+const finalize = dr => Object.assign(clone(dr), { tags: parseTags(dr.tagsText || ''), name: (dr.name || '').trim() || (dr.conds[0] && vals(dr.conds[0].v)[0]) || 'New Rule' });
+const draftList = r => { const i = S.rules.findIndex(x => x.id === r.id); const l = S.rules.slice(); if (i >= 0) l[i] = r; else l.unshift(r); return l; };
+function rulePreview(dr) {
+  const r = finalize(dr), vis = visible();
+  if (!r.conds.some(c => String(c.v).trim())) return '<div class="muted">Add a condition to see what this Rule matches.</div>';
+  const m = vis.filter(t => condsMatch(r, t)), list = draftList(r);
+  const ch = r.past ? vis.map(t => ({ t, o: outcome(t, list) })).filter(x => x.o.finalCat !== x.t.cat || x.o.tags.join() !== x.t.tags.join() || (x.o.finalEx || {}).reason !== (S.ex[x.t.id] || {}).reason || x.o.finalName !== x.t.merchant) : [];
+  const mine = m.filter(t => S.mcat[t.id]).length, beaten = r.cat ? m.filter(t => !S.mcat[t.id] && outcome(t, list).catRule !== r.id).length : 0;
+  const desc = x => { const out = []; if (x.o.finalCat !== x.t.cat) out.push(`${D.catById[x.t.cat].name} → <b>${D.catById[x.o.finalCat].name}</b>`);
+    const add = x.o.tags.filter(g => !x.t.tags.includes(g)), gone = x.t.tags.filter(g => !x.o.tags.includes(g)); if (add.length) out.push(add.map(g => '+#' + esc(g)).join(' ')); if (gone.length) out.push(gone.map(g => '−#' + esc(g)).join(' '));
+    if ((x.o.finalEx || {}).reason !== (S.ex[x.t.id] || {}).reason) out.push(x.o.finalEx ? '<b>Excluded</b>' : 'back in Spend'); if (x.o.finalName !== x.t.merchant) out.push(`shown as “${esc(x.o.finalName)}”`); return out.join(' · '); };
+  return `<div style="font-weight:600">Matches ${pl(m.length)} in the Statements you've loaded.</div>
+    ${!r.on ? '<div class="muted">This Rule is off, so it changes nothing.</div>' : !r.past ? '<div class="muted">Only Statements you import from now on are affected. Nothing already imported changes.</div>'
+      : ch.length ? `<div style="margin-top:4px">${pl(ch.length)} would change when you save:</div><div class="pvl">${ch.slice(0, 6).map(x => `<div class="pvr"><span class="muted num">${x.t.date}</span><span>${esc(x.t.merchant)} <span class="num muted">${money(x.t.amount, true)}</span></span><span style="grid-column:2">${desc(x)}</span></div>`).join('')}${ch.length > 6 ? `<div class="muted" style="font-size:12px;padding:4px 0">and ${ch.length - 6} more</div>` : ''}</div>`
+      : '<div class="muted">Nothing would change.</div>'}
+    ${beaten ? `<div class="warnl">${pl(beaten)} already get a Category from a Rule higher up the list. Move this Rule up if it should win.</div>` : ''}
+    ${mine ? `<div class="muted" style="font-size:12px;margin-top:4px">${pl(mine)} you categorized by hand keep your choice.</div>` : ''}`;
+}
+function ruleEditor(dr) {
+  const isNew = !S.rules.some(r => r.id === dr.id);
+  return `<aside class="card insp" id="redit" style="flex-basis:400px">
+    <div style="padding:14px 16px;border-bottom:1px solid #efece7"><h2 style="font-size:16px">${isNew ? 'New Rule' : 'Edit Rule'}</h2>${dr.starter ? '<div class="muted" style="font-size:12px;margin-top:2px">A Starter Rule. Change or delete it like any Rule you made.</div>' : ''}</div>
+    <div style="padding:12px 16px;display:flex;flex-direction:column;gap:12px">
+      <label class="fld">Name<input id="r-name" class="inp" data-r="name" value="${esc(dr.name)}" placeholder="e.g. Costco is Groceries"></label>
+      <div><div class="row" style="align-items:center;gap:8px;margin-bottom:8px"><span class="lbl" style="margin:0">When a transaction matches</span>
+        <div class="seg" role="group" aria-label="Match">${[[0, 'all'], [1, 'any']].map(o => `<button class="${+dr.any === o[0] ? 'on' : ''}" data-a="rany" data-v="${o[0]}">${o[1]}</button>`).join('')}</div><span class="lbl" style="margin:0">of these</span></div>
+        ${dr.conds.map((c, i) => `<div class="cond">
+          <select data-rc="f" data-i="${i}" aria-label="Field">${Object.keys(FIELDS).map(f => `<option value="${f}"${c.f === f ? ' selected' : ''}>${FIELDS[f]}</option>`).join('')}</select>
+          <select data-rc="op" data-i="${i}" aria-label="Test">${OPS[c.f].map(o => `<option value="${o[0]}"${c.op === o[0] ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>
+          ${c.f === 'account' ? `<select data-rc="v" data-i="${i}" aria-label="Account">${ACCTS.map(a => `<option value="${a.id}"${c.v === a.id ? ' selected' : ''}>${a.name}</option>`).join('')}</select>`
+            : `<input id="rc-v-${i}" data-rcv="${i}" value="${esc(c.v)}" ${c.f === 'amount' ? 'inputmode="decimal" placeholder="0.00"' : 'placeholder="Separate with commas" autocapitalize="off"'} aria-label="Value">`}
+          <button class="x" data-a="rcdel" data-v="${i}" aria-label="Remove condition"${dr.conds.length < 2 ? ' disabled' : ''}>×</button></div>`).join('')}
+        <button class="link" data-a="rcadd" style="padding-left:0">+ Add a condition</button></div>
+      <div class="lbl" style="margin-bottom:-6px">Then</div>
+      <label class="fld">Set the Category<select data-r="cat">${catOpts(dr.cat, "Don't change the Category")}</select></label>
+      <label class="fld">Add Tags<input id="r-tags" class="inp" data-r="tagsText" value="${esc(dr.tagsText)}" placeholder="e.g. #recurring, #vacation-2026" autocapitalize="off"></label>
+      <label class="fld">Show the merchant as<input id="r-rename" class="inp" data-r="rename" value="${esc(dr.rename)}" placeholder="Leave blank to keep the name"></label>
+      <label class="fld">Exclude from Spend<select data-r="exclude"><option value="">No</option>${Object.keys(REASONS).map(r => `<option value="${r}"${dr.exclude === r ? ' selected' : ''}>Yes, as ${REASONS[r]}</option>`).join('')}</select></label>
+      <label class="cbx"><input type="checkbox" data-r="stop"${dr.stop ? ' checked' : ''}><span>Stop here: Rules further down don't run for these transactions</span></label>
+      <label class="cbx"><input type="checkbox" data-r="past"${dr.past ? ' checked' : ''}><span>Also apply to transactions already imported</span></label>
+      <div class="pv" id="rpv">${rulePreview(dr)}</div>
+      ${dr._err ? `<div style="color:#b42318">${esc(dr._err)}</div>` : ''}
+    </div>
+    <div class="row" style="padding:12px 16px;border-top:1px solid #efece7;background:#faf9f7;justify-content:space-between;align-items:center">
+      <span class="row" style="gap:6px"><button class="btn pri" data-a="rsave">${isNew ? 'Add Rule' : 'Save'}</button><button class="btn" data-a="rcancel">Cancel</button></span>
+      ${isNew ? '' : S.ru.del ? `<span class="row" style="gap:6px;align-items:center"><span class="muted">Delete this Rule?</span><button class="btn" style="border-color:#b42318;color:#b42318" data-a="rdelyes">Delete</button><button class="link" data-a="rdelno">Keep</button></span>` : `<button class="link" style="color:#b42318" data-a="rdel">Delete…</button>`}
+    </div></aside>`;
+}
+function viewRules() {
+  const vis = visible(), E = S.ru.edit, missing = STARTER.filter(s => !S.rules.some(r => r.id === s.id));
+  const byRule = {}; vis.forEach(t => t.hits.forEach(id => byRule[id] = (byRule[id] || 0) + 1));
+  const ruled = vis.filter(t => t.rule).length, mine = vis.filter(t => S.mcat[t.id]).length;
+  const um = {}; vis.filter(t => t.cat === 'uncat').forEach(t => { const o = um[t.name0] || (um[t.name0] = { name: t.name0, id: t.id, n: 0, amt: 0 }); o.n++; o.amt += t.amount; });
+  const todo = Object.values(um).sort((a, b) => b.n - a.n);
+  return `<div class="page" style="display:flex;flex-direction:column;gap:14px;max-width:1400px;margin:0 auto">
+    <div class="row" style="align-items:flex-end;justify-content:space-between">
+      <div><h1 style="font-size:22px">Rules</h1><div class="muted" style="margin-top:4px;max-width:720px">Rules sort transactions as each Statement is imported. They run from the top down: the first Rule that sets a Category wins, and Tags from every matching Rule add up. Starter Rules came with the app and are yours to edit, reorder or delete.</div></div>
+      <span class="row" style="gap:6px">${missing.length ? `<button class="btn" data-a="rstarter">Add back ${pl(missing.length, 'Starter Rule')}</button>` : ''}<button class="btn pri" data-a="rnew">New Rule</button></span>
+    </div>
+    <div class="row" style="gap:10px">
+      <div class="card stat"><div class="muted">Categorized by a Rule</div><b class="num">${ruled} of ${vis.length}</b></div>
+      <div class="card stat"><div class="muted">Categorized by you</div><b class="num">${mine}</b></div>
+      <div class="card stat"><div class="muted">Uncategorized</div><b class="num" style="color:${todo.length ? '#9a3412' : 'inherit'}">${vis.filter(t => t.cat === 'uncat').length}</b></div>
+    </div>
+    ${todo.length ? `<section class="card" style="overflow:hidden"><div style="padding:12px 14px;border-bottom:1px solid #efece7"><h2 style="font-size:15px">No Rule matches these merchants yet</h2><div class="muted" style="margin-top:2px">Make a Rule once and every future Statement is sorted for you.</div></div>
+      ${todo.map(o => `<div class="res" style="grid-template-columns:minmax(0,1fr) auto auto"><span><b style="font-weight:600">${esc(o.name)}</b></span><span class="muted num">${pl(o.n)} · ${money(o.amt)}</span><button class="btn" data-a="rfrom" data-v="${o.id}">Create Rule…</button></div>`).join('')}</section>` : ''}
+    <div class="row" style="gap:16px;align-items:flex-start">
+      <section class="card" style="flex:999 1 520px;overflow:hidden">
+        <div class="muted" style="padding:10px 14px;font-size:12px;border-bottom:1px solid #efece7">${pl(S.rules.length, 'Rule')}, in the order they run. Use the arrows to reorder (drag on the Mac).</div>
+        ${S.rules.map((r, i) => `<div class="rrow${E && E.id === r.id ? ' sel' : ''}${r.on ? '' : ' off'}">
+          <div class="ord"><button data-a="rup" data-v="${r.id}" aria-label="Move ${esc(r.name)} up"${i ? '' : ' disabled'}>▲</button><button data-a="rdown" data-v="${r.id}" aria-label="Move ${esc(r.name)} down"${i < S.rules.length - 1 ? '' : ' disabled'}>▼</button></div>
+          <label class="sw" title="On or off"><input type="checkbox" data-ron="${r.id}"${r.on ? ' checked' : ''} aria-label="${esc(r.name)} is on"><span></span></label>
+          <button class="rbody" data-a="redit" data-v="${r.id}"><span style="display:block"><span class="muted num">${i + 1}.</span> <b style="font-weight:600">${esc(r.name)}</b>${r.starter ? ' <span class="tag">Starter</span>' : ''}${r.on ? '' : ' <span class="tag">Off</span>'}${r.past ? '' : ' <span class="tag">New Statements only</span>'}</span>
+            <span class="muted" style="font-size:12px;display:block;margin-top:2px">If ${r.conds.map(condText).join(r.any ? ' <b>or</b> ' : ' <b>and</b> ')}</span>
+            <span style="font-size:12px;display:block">→ ${thenText(r)}</span></button>
+          <span class="num muted" style="font-size:12px;text-align:right">${(byRule[r.id] || 0) + ((byRule[r.id] || 0) === 1 ? ' match' : ' matches')}</span></div>`).join('')}
+      </section>
+      ${E ? ruleEditor(E) : ''}
+    </div>
+  </div>`;
+}
+function openRule(dr) { S.ru.edit = Object.assign(clone(dr), { tagsText: dr.tags.map(x => '#' + x).join(', ') }); S.ru.del = false; go('rules'); render(); const el = document.getElementById('redit'); if (el && innerWidth < 900) el.scrollIntoView({ block: 'start' }); }
+function ruleFromTx(t, cat) { openRule(mkRule({ name: `${t.name0} is ${D.catById[cat || t.cat].name}`, conds: [{ f: 'merchant', op: 'is', v: t.name0 }], cat: (cat || t.cat) === 'uncat' ? '' : (cat || t.cat) })); }
+function saveRule() {
+  const dr = S.ru.edit, r = finalize(dr);
+  r.conds = r.conds.filter(c => String(c.v).trim());
+  if (!r.conds.length) { dr._err = 'Add at least one condition.'; return; }
+  if (!r.cat && !r.tags.length && !r.rename && !r.exclude) { dr._err = 'Choose at least one thing for the Rule to do.'; return; }
+  if (!r.past && !S.rules.some(x => x.id === r.id && !x.past)) r.seq = SEQ;
+  delete r.tagsText; delete r._err;
+  S.rules = draftList(r); S.ru.edit = null; S.flash = `Saved “${r.name}”.`;
+}
+function setCat(id, cat) {
+  const t = TX[id], rc = outcome(t, S.rules).cat || 'uncat';
+  if (cat === rc) delete S.mcat[id]; else S.mcat[id] = cat;
+  if (cat !== rc && cat !== 'uncat') S.tx.suggest = { id: +id, name: t.name0, cat };
+}
+function addTag(id, tag) { tag = normTag(tag); if (!tag) return; const rm = S.tagRm[id] || []; if (rm.includes(tag)) S.tagRm[id] = rm.filter(x => x !== tag); if (!TX[id].tags.includes(tag)) S.tagAdd[id] = [...new Set((S.tagAdd[id] || []).concat(tag))]; }
+function rmTag(id, tag) { S.tagAdd[id] = (S.tagAdd[id] || []).filter(x => x !== tag); S.tagRm[id] = [...new Set((S.tagRm[id] || []).concat(tag))]; }
+function renameTag(from, to) {
+  to = normTag(to); if (!to || to === from) return;
+  const sw = l => [...new Set(l.map(x => x === from ? to : x))];
+  Object.keys(S.tagAdd).forEach(k => S.tagAdd[k] = sw(S.tagAdd[k])); Object.keys(S.tagRm).forEach(k => S.tagRm[k] = sw(S.tagRm[k]));
+  S.rules.forEach(r => r.tags = sw(r.tags)); S.tx.tag = to;
+}
+function deleteTag(tag) { S.rules.forEach(r => r.tags = r.tags.filter(x => x !== tag)); Object.keys(S.tagAdd).forEach(k => S.tagAdd[k] = S.tagAdd[k].filter(x => x !== tag)); Object.keys(S.tagRm).forEach(k => S.tagRm[k] = S.tagRm[k].filter(x => x !== tag)); S.tx.tag = null; }
+// Click actions for these screens; returns true when handled
+function rulesClick(a, v, el) {
+  const X = S.tx, E = S.ru.edit;
+  if (a === 'txopen') { const t = TX[v]; X.open = +v; X.pick = false; if (S.page !== 'transactions') { X.q = ''; X.f = 'all'; X.acct = 'all'; X.cat = 'all'; X.tag = null; const i = txFiltered().indexOf(t); X.limit = Math.max(120, i + 20); go('transactions'); render(); const r = document.getElementById('tr-' + v); if (r) r.scrollIntoView({ block: 'center' }); return 'done'; } }
+  else if (a === 'txclose') X.open = null;
+  else if (a === 'txmore') X.limit += 120;
+  else if (a === 'txf') { X.f = v; X.limit = 120; }
+  else if (a === 'txtag') { X.tag = X.tag === v ? null : v; X.ren = null; X.limit = 120; }
+  else if (a === 'tagren') X.ren = true;
+  else if (a === 'tagrencancel') X.ren = null;
+  else if (a === 'tagrensave') { renameTag(X.tag, document.getElementById('tag-ren').value); X.ren = null; }
+  else if (a === 'tagdel') deleteTag(X.tag);
+  else if (a === 'tagadd') { const p = v.split('|'); addTag(+p[0], p[1] !== undefined ? p[1] : document.getElementById('ti-tag').value); }
+  else if (a === 'tagrm') { const p = v.split('|'); rmTag(+p[0], p[1]); }
+  else if (a === 'catreset') delete S.mcat[v];
+  else if (a === 'txexpick') X.pick = true;
+  else if (a === 'txexcancel') X.pick = false;
+  else if (a === 'nosugg') X.suggest = null;
+  else if (a === 'rfromsg') { const sg = X.suggest; X.suggest = null; ruleFromTx(TX[sg.id], sg.cat); return 'done'; }
+  else if (a === 'bkclear') X.sel = {};
+  else if (a === 'bktag') { const g = document.getElementById('bk-tag').value; Object.keys(X.sel).forEach(id => addTag(+id, g)); }
+  else if (a === 'bkex') { const r = document.getElementById('bk-ex').value; Object.keys(X.sel).forEach(id => { if (TX[id].cat !== 'transfer') { S.ex[id] = { reason: r, note: '', by: 'you', on: TODAY }; delete S.keepIn[id]; } }); X.sel = {}; }
+  else if (a === 'rfrom') { ruleFromTx(TX[v]); return 'done'; }
+  else if (a === 'rnew') { openRule(mkRule({ conds: [{ f: 'merchant', op: 'contains', v: '' }] })); return 'done'; }
+  else if (a === 'redit') { openRule(ruleBy(v)); return 'done'; }
+  else if (a === 'rcancel') S.ru.edit = null;
+  else if (a === 'rsave') saveRule();
+  else if (a === 'rdel') S.ru.del = true;
+  else if (a === 'rdelno') S.ru.del = false;
+  else if (a === 'rdelyes') { S.rules = S.rules.filter(r => r.id !== E.id); S.ru.edit = null; S.flash = `Deleted “${E.name}”.`; }
+  else if (a === 'rany') E.any = v === '1';
+  else if (a === 'rcadd') E.conds.push({ f: 'merchant', op: 'contains', v: '' });
+  else if (a === 'rcdel') E.conds.splice(+v, 1);
+  else if (a === 'rup' || a === 'rdown') { const i = S.rules.findIndex(r => r.id === v), j = a === 'rup' ? i - 1 : i + 1; if (j >= 0 && j < S.rules.length) { const l = S.rules.slice(); [l[i], l[j]] = [l[j], l[i]]; S.rules = l; } }
+  else if (a === 'rstarter') { STARTER.forEach(s => { if (!S.rules.some(r => r.id === s.id)) S.rules.push(clone(s)); }); S.flash = 'Added the missing Starter Rules at the bottom. Rules you changed were left alone.'; }
+  else return false;
+  return true;
+}
+function rulesChange(el) {
+  const d = el.dataset, X = S.tx, E = S.ru.edit;
+  if (d.setcat) setCat(d.setcat, el.value);
+  else if (d.sel) { if (el.checked) X.sel[d.sel] = true; else delete X.sel[d.sel]; }
+  else if (d.selall) { txFiltered().slice(0, X.limit).forEach(t => { if (el.checked) X.sel[t.id] = true; else delete X.sel[t.id]; }); }
+  else if (d.txf) { X[d.txf] = el.value; X.limit = 120; }
+  else if (el.id === 'bk-cat') { if (el.value) { Object.keys(X.sel).forEach(id => setCat(id, el.value)); X.sel = {}; X.suggest = null; } }
+  else if (d.ron) { const r = ruleBy(d.ron); r.on = el.checked; }
+  else if (d.rc) { const c = E.conds[+d.i]; c[d.rc] = el.value; if (d.rc === 'f') { c.op = OPS[c.f][0][0]; c.v = c.f === 'account' ? 'Visa' : ''; } }
+  else if (d.r && E && (el.tagName === 'SELECT' || el.type === 'checkbox')) { if (el.type === 'checkbox') E[d.r] = el.checked; else E[d.r] = el.value; }
+  else return false;
+  return true;
+}
+function rulesInput(el) {
+  const d = el.dataset, E = S.ru.edit;
+  if (el.id === 'tx-q') { S.tx.q = el.value; S.tx.limit = 120; document.getElementById('tx-list').innerHTML = txListHTML(); return true; }
+  if (E && (d.rcv !== undefined || (d.r && el.tagName === 'INPUT' && el.type !== 'checkbox'))) {
+    if (d.rcv !== undefined) E.conds[+d.rcv].v = el.value; else E[d.r] = el.value;
+    E._err = null; document.getElementById('rpv').innerHTML = rulePreview(E); return true;
+  }
+  return false;
+}
+
 
 function alertActions(a) {
   const st = stOf(a);
@@ -222,12 +597,12 @@ function alertActions(a) {
 
 function txRow(t, opts) {
   const e = S.ex[t.id], c = D.catById[t.cat];
-  const who = e ? (e.by === 'rule' ? RULE_EX : 'by you, ' + e.on) : '';
+  const who = e ? (e.by === 'rule' ? 'by Rule ' + ruleName(e.rule) : 'by you, ' + e.on) : '';
   return `<div class="prow" style="align-items:start"><span class="dot" style="background:${c.color};margin-top:5px"></span>
-    <span><b style="font-weight:600">${opts && opts.merchant ? esc(t.merchant) + ' · ' : ''}${t.date}</b><br><span class="muted" style="font-size:12px">${acctName(t.acct)}${opts && opts.merchant ? ' · ' + c.name : ''}</span>
+    <span><b style="font-weight:600">${opts && opts.merchant ? esc(t.merchant) + ' · ' : ''}${t.date}</b><br><span class="muted" style="font-size:12px">${acctName(t.acct)}${opts && opts.merchant ? ' · ' + c.name : ''}</span>${t.tags.length ? '<br>' + t.tags.map(x => chip(x)).join(' ') : ''}
       ${e ? `<br><span class="tag">Excluded · ${REASONS[e.reason]}${e.note ? ' · ' + esc(e.note) : ''}</span> <span class="muted" style="font-size:11px">${esc(who)}</span>` : ''}</span>
     <span style="text-align:right"><span class="num ${e ? 'ex' : ''}" style="display:block;font-weight:600">${money(t.amount, true)}</span>
-      ${e ? `<button class="link" data-a="putback" data-v="${t.id}">Put back</button>` : `<button class="link" style="color:#55524d" data-a="expick" data-v="${t.id}">Exclude…</button>`}</span></div>
+      ${e ? `<button class="link" data-a="putback" data-v="${t.id}">Put back</button>` : `<button class="link" style="color:#55524d" data-a="expick" data-v="${t.id}">Exclude…</button>`}<button class="link" data-a="txopen" data-v="${t.id}">Details</button></span></div>
     ${S.pick === t.id ? `<div class="reasons" role="group" aria-label="Why exclude it?"><span class="muted" style="align-self:center;font-size:12px">Why?</span>${Object.keys(REASONS).map(r => `<button data-a="exclude" data-v="${t.id}:${r}">${REASONS[r]}</button>`).join('')}<button class="link" data-a="excancel">Cancel</button></div>` : ''}`;
 }
 
@@ -326,7 +701,7 @@ function viewStatements() {
       <div style="padding:14px;border-bottom:1px solid #efece7"><h2 style="font-size:15px">Review ${pl(tx.length, 'new transaction')}: ${acctName(ac)}, ${D.months[m]} 2026</h2>
         <div class="muted" style="margin-top:3px">Tick anything that isn't your own spending, such as work expenses you'll be paid back for. Ticked ones are Excluded before they reach the dashboard.</div></div>
       <div class="scroll" style="max-height:380px">${tx.map(t => { const e = S.ex[t.id]; return `<label class="chk"><input type="checkbox" data-t="${t.id}"${e || I.tick[t.id] ? ' checked' : ''}${e ? ' disabled' : ''}>
-        <span class="muted num">${t.date}</span><span><b style="font-weight:600">${esc(t.merchant)}</b> <span class="muted" style="font-size:12px">${D.catById[t.cat].name}</span>${e ? `<br><span class="tag">Excluded · ${e.by === 'rule' ? esc(RULE_EX) : REASONS[e.reason]}</span>` : ''}</span><span class="num">${money(t.amount, true)}</span></label>`; }).join('')}</div>
+        <span class="muted num">${t.date}</span><span><b style="font-weight:600">${esc(t.merchant)}</b> <span class="muted" style="font-size:12px">${D.catById[t.cat].name}</span>${e ? `<br><span class="tag">Excluded · ${REASONS[e.reason]}${e.by === 'rule' ? ' · by Rule ' + esc(ruleName(e.rule)) : ''}</span>` : ''}</span><span class="num">${money(t.amount, true)}</span></label>`; }).join('')}</div>
       <div class="row" style="align-items:flex-end;gap:10px;padding:12px 14px;border-top:1px solid #efece7;background:#faf9f7">
         <label class="fld">Reason<select id="rv-reason">${Object.keys(REASONS).map(r => `<option value="${r}">${REASONS[r]}</option>`).join('')}</select></label>
         <label class="fld" style="flex:1 1 180px">Note (optional)<input id="rv-note" placeholder="e.g. Calgary trip" value="${esc(I.note || '')}"></label>
@@ -397,12 +772,18 @@ function viewExcluded() {
 }
 
 const app = document.getElementById('app'), nav = document.getElementById('nav'), right = document.getElementById('hdr-right'), picker = document.getElementById('picker');
+let rendering = false;
 function render() {
-  const open = ALERTS.filter(a => stOf(a) === 'open').length;
-  nav.innerHTML = [['spend', 'Spend'], ['statements', 'Statements'], ['alerts', 'Alerts'], ['excluded', 'Excluded']].map(p => `<button class="${S.page === p[0] ? 'on' : ''}" data-a="go" data-v="${p[0]}">${p[1]}${p[0] === 'alerts' && open ? `<span class="n">${open}</span>` : ''}</button>`).join('') + '<span>Transactions</span><span>Rules</span>';
+  if (rendering) return; rendering = true;
+  try {
+  applyRules();
+  const open = ALERTS.filter(a => stOf(a) === 'open').length, unc = visible().filter(t => t.cat === 'uncat').length;
+  nav.innerHTML = [['spend', 'Spend'], ['transactions', 'Transactions'], ['rules', 'Rules'], ['statements', 'Statements'], ['alerts', 'Alerts'], ['excluded', 'Excluded']].map(p => `<button class="${S.page === p[0] ? 'on' : ''}" data-a="go" data-v="${p[0]}">${p[1]}${p[0] === 'alerts' && open ? `<span class="n">${open}</span>` : p[0] === 'transactions' && unc ? `<span class="n" style="background:#6b665f" title="Uncategorized">${unc}</span>` : ''}</button>`).join('');
   right.innerHTML = S.page === 'spend' ? RANGES.map(o => `<button class="pill ${o[0] === S.sp.range && S.sp.month === null ? 'on' : ''}" data-a="range" data-v="${o[0]}">${o[1]}</button>`).join('') : S.page === 'statements' ? '' : '';
-  app.innerHTML = S.page === 'statements' ? viewStatements() : S.page === 'alerts' ? viewAlerts() : S.page === 'excluded' ? viewExcluded() : viewSpend();
+  app.innerHTML = (S.flash ? `<div class="toast" role="status">${esc(S.flash)}</div>` : '') + (S.page === 'transactions' ? viewTransactions() : S.page === 'rules' ? viewRules() : S.page === 'statements' ? viewStatements() : S.page === 'alerts' ? viewAlerts() : S.page === 'excluded' ? viewExcluded() : viewSpend());
+  if (S.flash) { clearTimeout(S.ft); S.ft = setTimeout(() => { S.flash = null; const x = document.querySelector('.toast'); if (x) x.remove(); }, 3200); S.flash = null; }
   bindDrop();
+  } finally { rendering = false; }
 }
 function go(p) { S.page = p; if (location.hash.slice(1) !== p) location.hash = p; scrollTo(0, 0); }
 function bindDrop() {
@@ -424,7 +805,7 @@ function importFiles(names) {
         if (acct === null || m === null || m < 0 || m > 11) { const gap = ACCTS.flatMap(a => ALL.filter(x => !loaded[a.id + ':' + x]).map(x => [a.id, x]))[0]; if (gap) { acct = acct || gap[0]; m = m === null ? gap[1] : m; } else { acct = acct || 'Chequing'; m = m === null ? 10 : m; } }
         const k = acct + ':' + m, n = D.tx.filter(t => t.acct === acct && t.m === m).length;
         if (loaded[k]) { q.state = 'skipped'; q.msg = `${acctName(acct)}, ${D.months[m]} 2026 is already loaded. All ${n} transactions were duplicates, so none were added.`; }
-        else { loaded[k] = { importedOn: TODAY }; const tx = D.tx.filter(t => t.acct === acct && t.m === m);
+        else { loaded[k] = { importedOn: TODAY, seq: ++SEQ }; applyRules(); const tx = D.tx.filter(t => t.acct === acct && t.m === m);
           q.state = 'added'; q.key = k; q.m = m; q.uncat = tx.filter(t => t.cat === 'uncat').length; if (!S.imp.review) { S.imp.review = k; S.imp.tick = {}; }
           q.msg = `${acctName(acct)}, ${period(acct, m)} 2026 · ${pl(n)} added · ${money(sum(tx.filter(counted)))} Spend. Rules sorted them into Categories${tx.some(t => S.ex[t.id]) ? ' and Excluded ' + tx.filter(t => S.ex[t.id]).length + ' (LinkedIn, a work expense)' : ''}.`; }
       }
@@ -437,6 +818,7 @@ const toggle = (o, k, v) => { o[k] = o[k] === v ? null : v; };
 document.addEventListener('click', e => {
   const el = e.target.closest('button[data-a]'); if (!el) return;
   const a = el.dataset.a, v = el.dataset.v, P = S.sp, I = S.imp;
+  const rr = rulesClick(a, v, el); if (rr === 'done') return; if (rr) { render(); return; }
   if (a === 'go') go(v);
   else if (a === 'range') { P.range = v; P.month = null; P.merch = null; }
   else if (a === 'top') { P.cat = null; P.merch = null; }
@@ -458,8 +840,8 @@ document.addEventListener('click', e => {
   else if (a === 'remove') { delete loaded[v]; I.confirm = null; if (I.hl === v) I.hl = null; if (I.review === v) I.review = null; }
   else if (a === 'expick') S.pick = +v;
   else if (a === 'excancel') S.pick = null;
-  else if (a === 'exclude') { const p = v.split(':'); S.ex[p[0]] = { reason: p[1], note: '', by: 'you', on: TODAY }; S.pick = null; }
-  else if (a === 'putback') delete S.ex[v];
+  else if (a === 'exclude') { const p = v.split(':'); S.ex[p[0]] = { reason: p[1], note: '', by: 'you', on: TODAY }; delete S.keepIn[p[0]]; S.pick = null; S.tx.pick = false; }
+  else if (a === 'putback') { delete S.ex[v]; S.keepIn[v] = true; }
   else if (a === 'review') { I.review = v; I.tick = {}; }
   else if (a === 'rvdone') { I.review = null; I.tick = {}; }
   else if (a === 'rvapply') { const r = document.getElementById('rv-reason').value, note = document.getElementById('rv-note').value.trim(); Object.keys(I.tick).forEach(id => { if (I.tick[id]) S.ex[id] = { reason: r, note, by: 'you', on: TODAY }; }); I.tick = {}; }
@@ -468,16 +850,23 @@ document.addEventListener('click', e => {
 });
 picker.addEventListener('change', () => importFiles([...picker.files].map(f => f.name)));
 document.addEventListener('input', e => {
+  if (rulesInput(e.target)) return;
   if (e.target.id === 'rv-note') S.imp.note = e.target.value;
   if (e.target.id === 'trip-note') S.trip.note = e.target.value;
 });
 document.addEventListener('change', e => {
   const el = e.target;
+  if (rulesChange(el)) { render(); return; }
   if (el.dataset.t) { S.imp.tick[el.dataset.t] = el.checked; render(); }
   else if (el.dataset.trip) { S.trip.tick[el.dataset.trip] = el.checked; render(); }
   else if (el.dataset.f) { S.trip[el.dataset.f] = el.value; S.trip.tick = {}; render(); }
 });
-const fromHash = () => { const h = location.hash.slice(1); if (['spend', 'statements', 'alerts', 'excluded'].includes(h)) S.page = h; };
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const m = { 'ti-tag': '[data-a="tagadd"]:not([data-v*="|"])', 'bk-tag': '[data-a="bktag"]', 'tag-ren': '[data-a="tagrensave"]' }[e.target.id];
+  if (m) { e.preventDefault(); const b = document.querySelector(m); if (b) b.click(); }
+});
+const fromHash = () => { const h = location.hash.slice(1); if (['spend', 'transactions', 'rules', 'statements', 'alerts', 'excluded'].includes(h)) S.page = h; };
 addEventListener('hashchange', () => { fromHash(); render(); });
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 150); });
 fromHash(); render();
