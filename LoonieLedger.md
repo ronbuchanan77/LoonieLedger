@@ -1,12 +1,14 @@
-# Product & Technical Requirements: Native macOS Personal Spending Tracker (v1)
+# LoonieTracker: Product & Technical Requirements (v1)
+
+> Domain terms (Spend, Transfer, Refund, Account, Category, Tag, Rule, Starter Rule, Alert) are defined in [`CONTEXT.md`](CONTEXT.md).
 
 ## 1. Overview & Goals
-Build a fast, local-first, native macOS application in **Swift / SwiftUI** to track personal spending from **Scotiabank PDF bank and credit card statements**. 
+Build a fast, local-first, native macOS application in **Swift / SwiftUI** to track personal **Spend** from **Scotiabank PDF bank and credit card statements**. LoonieTracker answers one question: *where is my money going?* It is not a ledger: money coming in (pay, interest, deposits) is out of scope, apart from **Refunds**, which reduce Spend.
 
 **Core Philosophy:**
 * **100% Local & Offline (v1):** No cloud sync, no Plaid/Open Banking APIs, no external AI calls in v1. All data lives locally in SQLite on the user's Mac.
-* **Deterministic & Auditable:** Every imported statement must mathematically reconcile (`Opening Balance + Credits - Debits = Closing Balance`). Every automated tag/category assignment must be traceable to a specific rule or manual edit.
-* **Future-Ready Architecture:** Data models must cleanly separate raw statement data, normalized merchants, deterministic rules, and generated findings so an external LLM integration can be plugged into summarized views in v2 without schema rewrites.
+* **Deterministic & Auditable:** Every automated tag/category assignment must be traceable to a specific rule or manual edit. Whether statements are still balance-checked (which needs money-coming-in rows) is open: see issue #1.
+* **Future-Ready Architecture:** Data models must cleanly separate raw statement data, normalized merchants, deterministic rules, and generated Alerts so an external LLM integration can be plugged into summarized views in v2 without schema rewrites.
 
 ---
 
@@ -21,7 +23,7 @@ Build a fast, local-first, native macOS application in **Swift / SwiftUI** to tr
 ## 3. Core Functional Requirements
 
 ### 3.1 Scotiabank PDF Statement Ingestion & Reconciliation
-Support drag-and-drop or file-picker import of single or multiple Scotiabank PDF statements (Chequing, Savings, and Credit Card statements—handling both CAD and USD sections if present).
+Support drag-and-drop or file-picker import of single or multiple Scotiabank PDF statements. Every **Account** is either a **Bank Account** (chequing or savings, treated alike) or a **Credit Card**. USD sections are converted to CAD using the CAD amount printed on the statement; the original USD amount stays visible on the transaction.
 
 **Parser Requirements (Handling Scotiabank PDF Quirks):**
 1. **Coordinate-Based Table Extraction:** Do not rely on naive plain-text dumping. Use `PDFKit` bounding boxes (`X` coordinates) to map text tokens into columns (`Date`, `Description`, `Debit/Withdrawal`, `Credit/Deposit`, `Balance`).
@@ -31,7 +33,7 @@ Support drag-and-drop or file-picker import of single or multiple Scotiabank PDF
 5. **Deduplication Fingerprinting:** Generate a deterministic `import_fingerprint` hash for every transaction:
    * `SHA256(account_id + date + signed_amount + normalized_raw_desc + daily_occurrence_index)`
    * `daily_occurrence_index` ensures two identical purchases on the same day (e.g., two $3.50 coffees) are both imported, while re-importing an overlapping PDF statement skips duplicates automatically.
-6. **Mandatory Math Reconciliation:**
+6. **Math Reconciliation** *(open: depends on how money coming in is handled, see issue #1)*:
    * Verify `Opening Balance + Sum(Credits) - Sum(Debits) == Closing Balance` (and verify row-by-row running balances where present).
    * Mark statement status as `Verified` or `Needs Review` (if there is a penny discrepancy), surfacing a side-by-side inspection view against the PDF if reconciliation fails.
 7. **Merchant Normalization:** Maintain immutable `raw_description` alongside a cleaned `merchant_name` (stripping trailing store numbers, transaction codes, city/province suffixes, and `AMZN MKTP` / `SQ *` prefixes via configurable cleanup patterns).
@@ -39,12 +41,11 @@ Support drag-and-drop or file-picker import of single or multiple Scotiabank PDF
 ---
 
 ### 3.2 Transactions, Categories & Multi-Tagging
-* **1-to-1 Primary Category:** Every transaction belongs to exactly one Primary Category (e.g., *Groceries, Dining, Utilities, Subscriptions, Housing, Transit, Shopping, Income, Internal Transfer, Uncategorized*) so top-level visualizations always sum cleanly to 100%.
+* **1-to-1 Category:** Every transaction belongs to exactly one **Category** (e.g., *Groceries, Dining, Utilities, Subscriptions, Housing, Transit, Shopping, Transfer, Uncategorized*) so top-level visualizations always sum cleanly to 100% of Spend.
+  * **Uncategorized** is assigned when no Rule matches. It cannot be deleted, and its count is shown as a to-do list for new Rules.
+  * **Transfer** holds money moving between the user's own Accounts (e.g., paying the Visa from chequing). It is excluded from every Spend total. Until automatic detection exists (issue #2), Starter Rules catch the obvious cases and the user fixes misses by re-categorizing.
 * **Many-to-Many Tags:** Users can attach zero or more flexible tags to any transaction (e.g., `#tax-deductible`, `#reimbursable`, `#vacation-2026`, `#recurring`, `#impulse`).
-* **Internal Transfer Pairing:** Detect matching opposite-sign transactions across accounts within ±3 days and suggest/auto-tag them as `Internal Transfer` (excluded from spending totals by default, toggleable in UI).
-* **Full CRUD & Split Transactions:**
-  * Users can manually add cash/manual transactions, edit any field (date, merchant name, amount, category, tags, notes), or soft-delete/exclude transactions.
-  * Support splitting a single transaction into multiple line items (e.g., splitting a $180 Costco receipt into $120 *Groceries* and $60 *Household*) while preserving the link to the parent statement row.
+* **Editing:** Users can edit a transaction's merchant name, category, tags and notes, or exclude it. There is no manual (cash) entry and no transaction splitting in v1.
 * **Manual Override Protection:** Setting `is_manual_override = true` prevents future rule re-runs from overwriting user edits unless the user explicitly forces a reset.
 
 ---
@@ -64,26 +65,27 @@ Allow users to automate categorization and tagging with predictable, transparent
   * Rules execute in user-defined priority order (drag-to-reorder list).
   * Each rule has a `"Stop processing further rules"` toggle so specific merchant rules override broad keyword rules.
   * Store `matched_rule_id` on every auto-tagged transaction so the user can inspect *why* a transaction was categorized a certain way.
+* **Starter Rules:** The app ships a set of Starter Rules, added once on first launch. They live in the same list as user-created Rules, with the same abilities to edit, reorder and delete. App updates never change the user's Rules. An optional "Add missing Starter Rules" action restores deleted ones without overwriting edits.
 * **Workflow Accelerators:**
   * **"Create Rule from Transaction":** Clicking a button on any edited transaction pre-fills a new rule from that transaction's merchant and category/tags.
   * **Historical Dry-Run Preview:** Before saving a new or edited rule, show a preview count and sample list of existing non-overridden transactions that will change, with a checkbox to *"Apply retroactively to matching history."*
 
 ---
 
-### 3.4 Automated "Findings" Engine (12-Month Rolling Insights)
+### 3.4 Alerts Engine (12-Month Rolling)
 Run deterministic statistical checks whenever a new statement is imported (or on demand) to surface actionable insights without noise.
 
-* **Finding Types to Detect:**
+* **Alert Types to Detect:**
   1. **Subscription Price Creep:** Recurring merchant charge with the same cadence (monthly/annual) increases by >3% or >$1.00 compared to prior occurrences.
   2. **New Recurring Charge:** A merchant appears on a regular cadence for the 2nd or 3rd consecutive month.
   3. **Duplicate Charge Alert:** Same merchant and exact same amount within 48 hours.
   4. **Category Velocity Spike:** Current month spending in a category exceeds the trailing 6-month rolling average by >25%.
   5. **Unusual Large Expense:** Single transaction exceeds 3x the median transaction size for that category.
-* **Finding Lifecycle States:**
-  * `Active (Unread)`: Displayed prominently on the Dashboard / Findings badge.
-  * `Dismissed`: Hidden from active views permanently and **never resurfaced** on future statement imports (deduplicated via a unique `finding_key` such as `price_hike:netflix:2026-11`).
+* **Alert Lifecycle States:**
+  * `Active (Unread)`: Displayed prominently on the Dashboard / Alerts badge.
+  * `Dismissed`: Hidden from active views permanently and **never resurfaced** on future statement imports (deduplicated via a unique `alert_key` such as `price_hike:netflix:2026-11`).
   * `Snoozed / Acknowledged`: Used for price increases—acknowledges the new baseline price so it won't alert again unless the price increases *again*.
-* **12-Month Archive View:** A dedicated **Findings History** view allowing the user to filter and review all active, snoozed, and dismissed findings across the last 12 months of statements.
+* **12-Month Archive View:** A dedicated **Alerts History** view allowing the user to filter and review all active, snoozed, and dismissed Alerts across the last 12 months of statements.
 
 ---
 
@@ -92,18 +94,16 @@ The app opens directly to the **Dashboard**, designed around clarity and immedia
 
 1. **Global Controls Bar:**
    * Date Range Selector (`This Month`, `Last 3 Months`, `Last 12 Months`, `Year to Date`, `Custom`).
-   * Account Filter (`All Accounts`, or specific Chequing / Credit Card accounts).
-   * Toggle to include/exclude `Internal Transfers`.
-2. **KPI Summary Cards:**
-   * Total Outflow (Spending), Total Inflow (Income), Net Cash Flow, and Savings Rate (`%`), each showing delta vs. prior period.
+   * Account Filter (`All Accounts`, or specific Accounts).
+2. **Spend Summary:** Total Spend for the selected period vs. prior period. No income, cash-flow or savings-rate figures: the dashboard is about where money goes out.
 3. **Interactive Visualizations (Swift Charts):**
    * **Monthly Spending Trend:** Stacked bar chart by Primary Category over the selected period.
    * **Category & Tag Breakdown:** Donut/horizontal bar chart showing spending share by Category, with a segmented toggle to view by **Tags**.
    * **Top Merchants Leaderboard:** Ranked list of top merchants by total spend and transaction count.
-4. **Actionable Findings Strip:**
-   * Compact horizontal card strip at the top/side of the dashboard showing `Active` findings with one-click **Dismiss**, **Acknowledge**, or **Inspect Transactions** buttons.
+4. **Actionable Alerts Strip:**
+   * Compact horizontal card strip at the top/side of the dashboard showing `Active` Alerts with one-click **Dismiss**, **Acknowledge**, or **Inspect Transactions** buttons.
 5. **Interactive Drill-Down Drawer/Table:**
-   * Clicking any bar segment, category slice, merchant row, or finding immediately filters a live transaction table below (or in an inspector pane) so the user can inspect, re-tag, or split transactions in place and watch charts update reactively.
+   * Clicking any bar segment, category slice, merchant row, or Alert immediately filters a live transaction table below (or in an inspector pane) so the user can inspect, re-tag, or re-categorize transactions in place and watch charts update reactively.
 
 ---
 
@@ -114,7 +114,7 @@ CREATE TABLE accounts (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,                 -- e.g., "Scotia Momentum Visa", "Preferred Package"
     institution TEXT DEFAULT 'Scotiabank',
-    account_type TEXT NOT NULL,         -- 'chequing' | 'savings' | 'credit_card'
+    account_type TEXT NOT NULL,         -- 'bank' | 'credit_card'
     currency TEXT DEFAULT 'CAD',
     last_four TEXT
 );
@@ -126,8 +126,8 @@ CREATE TABLE statements (
     file_hash TEXT UNIQUE NOT NULL,
     period_start DATE NOT NULL,
     period_end DATE NOT NULL,
-    opening_balance NUMERIC NOT NULL,
-    closing_balance NUMERIC NOT NULL,
+    opening_balance_cents INTEGER NOT NULL,
+    closing_balance_cents INTEGER NOT NULL,
     reconciliation_status TEXT NOT NULL, -- 'verified' | 'needs_review'
     imported_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
@@ -137,8 +137,8 @@ CREATE TABLE categories (
     name TEXT UNIQUE NOT NULL,
     color_hex TEXT NOT NULL,
     icon_name TEXT NOT NULL,             -- SF Symbol name
-    is_transfer BOOLEAN DEFAULT 0,
-    is_income BOOLEAN DEFAULT 0
+    is_transfer BOOLEAN DEFAULT 0,       -- excluded from Spend totals
+    is_deletable BOOLEAN DEFAULT 1       -- 0 for Uncategorized
 );
 
 CREATE TABLE rules (
@@ -157,13 +157,14 @@ CREATE TABLE rules (
 CREATE TABLE transactions (
     id TEXT PRIMARY KEY,
     account_id TEXT NOT NULL REFERENCES accounts(id),
-    statement_id TEXT REFERENCES statements(id), -- NULL if manually added
-    parent_transaction_id TEXT REFERENCES transactions(id), -- Non-null for split rows
+    statement_id TEXT NOT NULL REFERENCES statements(id),
     import_fingerprint TEXT UNIQUE,
     txn_date DATE NOT NULL,
     raw_description TEXT NOT NULL,
     merchant_name TEXT NOT NULL,
-    amount NUMERIC NOT NULL,             -- Negative = outflow/expense, Positive = inflow/credit
+    amount_cents INTEGER NOT NULL,       -- CAD cents. Positive = Spend, negative = Refund
+    original_amount_cents INTEGER,       -- Set when converted from USD
+    original_currency TEXT,
     category_id TEXT REFERENCES categories(id),
     matched_rule_id TEXT REFERENCES rules(id),
     is_manual_override BOOLEAN DEFAULT 0,
@@ -184,10 +185,10 @@ CREATE TABLE transaction_tags (
     PRIMARY KEY (transaction_id, tag_id)
 );
 
-CREATE TABLE findings (
+CREATE TABLE alerts (
     id TEXT PRIMARY KEY,
-    finding_key TEXT UNIQUE NOT NULL,    -- Prevents re-creating dismissed findings
-    finding_type TEXT NOT NULL,          -- 'price_increase' | 'duplicate' | 'velocity_spike' | etc.
+    alert_key TEXT UNIQUE NOT NULL,      -- Prevents re-creating dismissed alerts
+    alert_type TEXT NOT NULL,          -- 'price_increase' | 'duplicate' | 'velocity_spike' | etc.
     title TEXT NOT NULL,
     summary TEXT NOT NULL,
     severity TEXT NOT NULL,              -- 'info' | 'warning'
@@ -204,17 +205,17 @@ CREATE TABLE findings (
 
 ---
 
-## 5. Phased Implementation Plan (Recommended for Claude)
+## 5. Milestones
 
-* **Phase 1: Core Data Layer & Scotiabank PDF Parser**
-  * Set up GRDB SQLite database, migrations, and default categories.
-  * Build the `PDFKit` coordinate-based Scotiabank statement parser with carry-forward dates, multi-line folding, deduplication hashing, and balance reconciliation unit tests.
-* **Phase 2: Transactions Ledger & Rules Engine**
-  * Build the `NavigationSplitView` shell and searchable/filterable Transactions table.
-  * Implement the priority-ordered Rules Engine with dry-run preview and `"Create Rule from Transaction"` workflow.
-* **Phase 3: Visualization Dashboard & Drill-Downs**
-  * Implement the main Dashboard with Swift Charts (Monthly Stacked Bar, Category/Tag Breakdown, Top Merchants) and interactive click-to-filter transaction drill-downs.
-* **Phase 4: Findings Engine & 12-Month Archive**
-  * Implement the deterministic anomaly/subscription detector, Dashboard Findings strip, Dismiss/Snooze state persistence, and the 12-month Findings History view.
+* **Milestone 1: The basic app**
+  * GRDB SQLite database, migrations, default Categories (including Uncategorized and Transfer) and Starter Rules.
+  * `PDFKit` coordinate-based Scotiabank statement parser with carry-forward dates, multi-line folding and deduplication hashing, with unit tests.
+  * Rules engine with priority order, dry-run preview and `"Create Rule from Transaction"`.
+  * `NavigationSplitView` shell with a searchable transactions table where Category and Tags can be edited.
+  * One dashboard chart: Spend by Category for the selected date range, clickable to see its transactions.
+* **Milestone 2: Full dashboard**
+  * Monthly trend, Tag breakdown, Top Merchants and the remaining drill-downs from §3.5.
+* **Milestone 3: Alerts**
+  * Alert detection, the dashboard Alerts strip, Dismiss/Snooze persistence and the 12-month Alerts History view.
 
-Thsi needs to be pushed as the new repo in github and auto commit/pr etc so that it is fully available in github.  You can update the repo description etc
+Deferred: money coming in and Refund detection (issue #1); automatic Transfer detection (issue #2).
