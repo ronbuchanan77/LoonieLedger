@@ -73,6 +73,14 @@ tr.hl td{background:#eef4fd}
 .arow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 16px;border-top:1px solid #f0ede8}
 .arow:first-child{border-top:0}
 .arow.done .kind{color:#55524d}
+.ex{color:#55524d;text-decoration:line-through}
+.tag{display:inline-block;background:#eeebe6;color:#3d3a35;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:600}
+.reasons{display:flex;flex-wrap:wrap;gap:6px;padding:4px 8px 10px 28px}
+.reasons button{border:1px solid #d6d2cb;background:#fff;border-radius:14px;padding:6px 12px;min-height:34px}
+.chk{display:grid;grid-template-columns:28px 54px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 14px;border-top:1px solid #f0ede8}
+.chk input{width:20px;height:20px}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#55524d}
+.fld input,.fld select{font-size:16px;padding:7px 9px;border:1px solid #d6d2cb;border-radius:7px;background:#fff;color:#1c1b1a;min-height:40px}
 @media(max-width:600px){.arow{grid-template-columns:1fr}.hide-s{display:none}}
 </style>
 </head>
@@ -155,6 +163,13 @@ function money(n, cents) {
   }
 
 const D = buildData();
+const addTx = (m, day, merchant, cat, amount, acct) => { const t = { id: D.tx.length, m, day, merchant, cat, amount, acct, date: D.months[m] + ' ' + day }; D.tx.push(t); return t; };
+const toronto = [[9,6,'Air Canada','travel',612.40],[9,7,'Fairmont Royal York','travel',894.00],[9,7,'Uber','transit',38.20],[9,8,'The Keg Steakhouse','dining',142.50],[9,9,'Uber','transit',41.75]].map(r => addTx(r[0], r[1], r[2], r[3], r[4], 'Visa'));
+[[7,12,'WestJet','travel',418.60],[7,13,'Westin Calgary','travel',689.00],[7,14,'Calgary Airport Parking','transit',72.00],[7,14,"Caesar's Steak House",'dining',118.40]].forEach(r => addTx(r[0], r[1], r[2], r[3], r[4], 'Visa'));
+const linkedin = [0,1,2,3,4,5,6,7,8,9,10,11].map(m => addTx(m, 5, 'LinkedIn Premium', 'subscriptions', 39.99, 'Visa'));
+D.tx.sort((a, b) => (b.m - a.m) || (b.day - a.day));
+const REASONS = { work: 'Work expense', paid_back: 'Paid back by someone else', not_mine: 'Not mine', other: 'Other' };
+const RULE_EX = 'Rule: LINKEDIN → Exclude, Work expense';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sum = l => l.reduce((a, t) => a + t.amount, 0);
 const pl = (n, w) => n + ' ' + (w || 'transaction') + (n === 1 ? '' : 's');
@@ -182,7 +197,12 @@ const S = { page: 'spend',
   sp: { range: '3m', cat: null, merch: null, month: null },
   st: { h1: ['accepted', 'Feb 12'], h2: ['accepted', 'Mar 25'], h3: ['dismissed', 'Apr 30'], h4: ['dismissed', 'Jul 20'], h5: ['dismissed', 'Jul 20'] },
   al: { tab: 'open', kind: 'all' },
-  imp: { queue: [], over: false, hl: null, confirm: null } };
+  imp: { queue: [], over: false, hl: null, confirm: null, review: null, tick: {} },
+  ex: {}, pick: null,
+  trip: { acct: 'Visa', from: '2026-08-11', to: '2026-08-16', tick: {} } };
+toronto.forEach(t => S.ex[t.id] = { reason: 'work', note: 'Toronto trip', by: 'you', on: 'Oct 14' });
+linkedin.forEach(t => S.ex[t.id] = { reason: 'work', note: '', by: 'rule', on: 'at import' });
+const counted = t => isSpend(t) && !S.ex[t.id];
 const stOf = a => (S.st[a.id] || ['open'])[0];
 const visible = () => D.tx.filter(t => loaded[t.acct + ':' + t.m]);
 const months = (range, month) => month !== null ? [month] : range === 'm' ? [11] : range === '3m' ? [9,10,11] : ALL;
@@ -197,6 +217,17 @@ function alertActions(a) {
   return `<span class="muted" style="align-self:center">${st === 'accepted' ? ACCEPT[a.kind][1] : 'Dismissed'} ${on}</span><button class="link" data-a="reopen" data-v="${a.id}">Reopen</button>`;
 }
 
+function txRow(t, opts) {
+  const e = S.ex[t.id], c = D.catById[t.cat];
+  const who = e ? (e.by === 'rule' ? RULE_EX : 'by you, ' + e.on) : '';
+  return `<div class="prow" style="align-items:start"><span class="dot" style="background:${c.color};margin-top:5px"></span>
+    <span><b style="font-weight:600">${opts && opts.merchant ? esc(t.merchant) + ' · ' : ''}${t.date}</b><br><span class="muted" style="font-size:12px">${acctName(t.acct)}${opts && opts.merchant ? ' · ' + c.name : ''}</span>
+      ${e ? `<br><span class="tag">Excluded · ${REASONS[e.reason]}${e.note ? ' · ' + esc(e.note) : ''}</span> <span class="muted" style="font-size:11px">${esc(who)}</span>` : ''}</span>
+    <span style="text-align:right"><span class="num ${e ? 'ex' : ''}" style="display:block;font-weight:600">${money(t.amount, true)}</span>
+      ${e ? `<button class="link" data-a="putback" data-v="${t.id}">Put back</button>` : `<button class="link" style="color:#55524d" data-a="expick" data-v="${t.id}">Exclude…</button>`}</span></div>
+    ${S.pick === t.id ? `<div class="reasons" role="group" aria-label="Why exclude it?"><span class="muted" style="align-self:center;font-size:12px">Why?</span>${Object.keys(REASONS).map(r => `<button data-a="exclude" data-v="${t.id}:${r}">${REASONS[r]}</button>`).join('')}<button class="link" data-a="excancel">Cancel</button></div>` : ''}`;
+}
+
 function layout(items, x, y, w, h, out) {
   if (!items.length) return;
   if (items.length === 1) { out.push({ it: items[0], x, y, w, h }); return; }
@@ -209,7 +240,7 @@ function layout(items, x, y, w, h, out) {
 }
 
 function viewSpend() {
-  const s = S.sp, sp = visible().filter(isSpend);
+  const s = S.sp, sp = visible().filter(counted);
   const open = ALERTS.filter(a => stOf(a) === 'open');
   const rm = months(s.range, s.month), pm = prior(s.range, s.month);
   const inR = sp.filter(t => rm.includes(t.m)), inP = sp.filter(t => pm.includes(t.m));
@@ -228,9 +259,9 @@ function viewSpend() {
       ${area > .03 ? `<span style="font-weight:700;font-size:14px;padding-right:64px">${esc(i.name)}</span><span class="num" style="font-size:20px;font-weight:600">${money(i.v)}</span><span style="font-size:12px;opacity:.9">${Math.round(i.v/tot*100)}% · ${pl(i.n)}</span>` : area > .008 ? `<span style="font-weight:600;font-size:11px">${esc(i.name)}</span>` : ''}
       ${i.alerts && area > .02 ? `<span class="badge">${pl(i.alerts, 'alert')}</span>` : ''}</button>`; }).join('');
   let title, sub, prow;
-  if (s.cat && s.merch) { const l = inR.filter(t => t.cat === s.cat && t.merchant === s.merch);
-    title = s.merch; sub = `${pl(l.length)} · ${money(sum(l), true)}`;
-    prow = l.map(t => `<div class="prow"><span class="dot" style="background:${D.catById[s.cat].color}"></span><span><b style="font-weight:600">${t.date}</b><br><span class="muted" style="font-size:12px">${acctName(t.acct)}</span></span><span class="num" style="font-weight:600">${money(t.amount, true)}</span></div>`).join('');
+  if (s.cat && s.merch) { const all = visible().filter(t => isSpend(t) && rm.includes(t.m) && t.cat === s.cat && t.merchant === s.merch), l = all.filter(counted);
+    title = s.merch; sub = `${pl(l.length)} · ${money(sum(l), true)}${all.length > l.length ? ` · ${all.length - l.length} Excluded` : ''}`;
+    prow = '<div class="muted" style="font-size:12px;padding:6px 8px">Not your own spending, like a work expense? Tap Exclude.</div>' + all.map(t => txRow(t)).join('');
   } else { title = s.cat ? 'Merchants' : 'Categories'; sub = 'Compared with the period before';
     prow = items.map(i => { const p = i.prev ? Math.round((i.v/i.prev - 1)*100) : null;
       return `<button class="prow" data-a="tile" data-v="${esc(i.key)}"><span class="dot" style="background:${i.color}"></span><span><span style="display:block;font-weight:600">${esc(i.name)}</span><span class="muted" style="font-size:12px">${pl(i.n)} · ${Math.round(i.v/tot*100)}%</span></span>
@@ -247,7 +278,8 @@ function viewSpend() {
       <div class="row" style="align-items:baseline;gap:10px">
         <button data-a="top" style="border:0;background:transparent;padding:0;font-size:22px;font-weight:700;color:${s.cat ? '#0a5bc4' : '#1c1b1a'}">All Spend</button>
         ${s.cat ? `<span aria-hidden="true" style="font-size:22px;color:#9b968f">›</span><span style="font-size:22px;font-weight:700">${D.catById[s.cat].name}</span>` : ''}
-        <span class="muted" style="font-size:15px">${money(tot)} · ${plabel(s.range, s.month)}</span></div>
+        <span class="muted" style="font-size:15px">${money(tot)} · ${plabel(s.range, s.month)}</span>
+        ${(() => { const x = visible().filter(t => isSpend(t) && S.ex[t.id] && rm.includes(t.m) && (!s.cat || t.cat === s.cat) && (!s.merch || t.merchant === s.merch)); return x.length ? `<button class="link" data-a="go" data-v="excluded">${money(sum(x))} Excluded (${pl(x.length)}) ›</button>` : ''; })()}</div>
       <div class="tm">${tiles}</div>
       <div class="card" style="padding:12px 14px">
         <div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;margin-bottom:8px" class="muted"><span>Month by month: tap one to look at just that month</span><span>${s.cat ? D.catById[s.cat].name + ' only' : 'All Spend'}</span></div>
@@ -264,7 +296,7 @@ function viewStatements() {
   const I = S.imp, vis = visible();
   const list = [];
   ACCTS.forEach(a => ALL.forEach(m => { const L = loaded[a.id + ':' + m]; if (L) { const tx = vis.filter(t => t.acct === a.id && t.m === m);
-    list.push({ key: a.id + ':' + m, a, m, file: `Scotia_${a.file}_2026-${String(m + 1).padStart(2, '0')}.pdf`, n: tx.length, spend: sum(tx.filter(isSpend)), on: L.importedOn }); } }));
+    list.push({ key: a.id + ':' + m, a, m, file: `Scotia_${a.file}_2026-${String(m + 1).padStart(2, '0')}.pdf`, n: tx.length, spend: sum(tx.filter(counted)), on: L.importedOn }); } }));
   list.sort((x, y) => (y.m - x.m) || x.a.name.localeCompare(y.a.name));
   const missing = ACCTS.flatMap(a => ALL.filter(m => !loaded[a.id + ':' + m]).map(m => ({ a, m })));
   const busy = I.queue.some(q => q.state === 'reading');
@@ -284,8 +316,19 @@ function viewStatements() {
       ${I.queue.map(q => `<div class="res">
         ${q.state === 'reading' ? '<span class="spin" aria-label="Reading"></span>' : `<span class="ico" style="background:${q.state === 'added' ? '#e6f0fb' : q.state === 'skipped' ? '#f0ede8' : '#fdecea'};color:${q.state === 'added' ? '#0a5bc4' : q.state === 'skipped' ? '#55524d' : '#b42318'}" aria-hidden="true">${q.state === 'added' ? '+' : q.state === 'skipped' ? '=' : '!'}</span>`}
         <div><div style="font-weight:600;overflow-wrap:anywhere">${esc(q.name)}</div><div class="muted">${q.state === 'reading' ? 'Reading pages, matching columns, checking for duplicates…' : esc(q.msg)}</div></div>
-        <div>${q.state === 'added' ? `<button class="link" data-a="hl" data-v="${q.key}">Show</button>${q.uncat ? `<button class="link" data-a="uncat" data-v="${q.m}">${q.uncat} Uncategorized</button>` : ''}` : ''}</div></div>`).join('')}
+        <div>${q.state === 'added' ? `<button class="link" data-a="review" data-v="${q.key}">Review</button><button class="link" data-a="hl" data-v="${q.key}">Show</button>${q.uncat ? `<button class="link" data-a="uncat" data-v="${q.m}">${q.uncat} Uncategorized</button>` : ''}` : ''}</div></div>`).join('')}
     </section>` : ''}
+    ${I.review ? (() => { const [ac, mm] = I.review.split(':'), m = +mm, tx = vis.filter(t => t.acct === ac && t.m === m && isSpend(t)), n = Object.keys(I.tick).filter(id => I.tick[id]).length;
+      return `<section class="card" style="overflow:hidden;border-color:#c9c3b9">
+      <div style="padding:14px;border-bottom:1px solid #efece7"><h2 style="font-size:15px">Review ${pl(tx.length, 'new transaction')}: ${acctName(ac)}, ${D.months[m]} 2026</h2>
+        <div class="muted" style="margin-top:3px">Tick anything that isn't your own spending, such as work expenses you'll be paid back for. Ticked ones are Excluded before they reach the dashboard.</div></div>
+      <div class="scroll" style="max-height:380px">${tx.map(t => { const e = S.ex[t.id]; return `<label class="chk"><input type="checkbox" data-t="${t.id}"${e || I.tick[t.id] ? ' checked' : ''}${e ? ' disabled' : ''}>
+        <span class="muted num">${t.date}</span><span><b style="font-weight:600">${esc(t.merchant)}</b> <span class="muted" style="font-size:12px">${D.catById[t.cat].name}</span>${e ? `<br><span class="tag">Excluded · ${e.by === 'rule' ? esc(RULE_EX) : REASONS[e.reason]}</span>` : ''}</span><span class="num">${money(t.amount, true)}</span></label>`; }).join('')}</div>
+      <div class="row" style="align-items:flex-end;gap:10px;padding:12px 14px;border-top:1px solid #efece7;background:#faf9f7">
+        <label class="fld">Reason<select id="rv-reason">${Object.keys(REASONS).map(r => `<option value="${r}">${REASONS[r]}</option>`).join('')}</select></label>
+        <label class="fld" style="flex:1 1 180px">Note (optional)<input id="rv-note" placeholder="e.g. Calgary trip" value="${esc(I.note || '')}"></label>
+        <button class="btn pri" data-a="rvapply"${n ? '' : ' disabled'}>Exclude ${n || ''} ticked</button><button class="btn" data-a="rvdone">Done</button></div>
+      </section>`; })() : ''}
     <section class="card" style="padding:14px 16px">
       <h2 style="font-size:15px">What's loaded</h2><div class="muted" style="margin:2px 0 12px">One square per Account per month. Dashed squares are missing: tap one to import it.</div>
       <div class="scroll"><div class="cov"><span></span>${ALL.map(m => `<span class="muted" style="text-align:center;font-size:12px;font-weight:600">${D.months[m]}</span>`).join('')}
@@ -322,12 +365,40 @@ function viewAlerts() {
   </div>`;
 }
 
+function viewExcluded() {
+  const vis = visible().filter(isSpend), ex = vis.filter(t => S.ex[t.id]).sort((a, b) => (b.m - a.m) || (b.day - a.day)), T = S.trip;
+  const key = d => { const p = d.split('-'); return (+p[1] - 1) * 100 + +p[2]; };
+  const lo = key(T.from), hi = key(T.to), inTrip = vis.filter(t => t.acct === T.acct && t.m * 100 + t.day >= lo && t.m * 100 + t.day <= hi).sort((a, b) => (a.m - b.m) || (a.day - b.day));
+  const nt = inTrip.filter(t => T.tick[t.id] && !S.ex[t.id]).length;
+  const byReason = Object.keys(REASONS).map(r => ({ r, l: ex.filter(t => S.ex[t.id].reason === r) })).filter(x => x.l.length);
+  const ms = [...new Set(ex.map(t => t.m))];
+  return `<div class="page" style="display:flex;flex-direction:column;gap:16px;max-width:1000px;margin:0 auto">
+    <div><h1 style="font-size:22px">Excluded</h1><div class="muted" style="margin-top:4px">Transactions that aren't your own spending, such as work expenses you get paid back for. They are left out of Spend and Alerts. Put any back at any time.</div></div>
+    <div class="row" style="gap:10px">${byReason.map(x => `<div class="card" style="padding:12px 16px;flex:1 1 180px"><div class="muted" style="font-weight:600">${REASONS[x.r]}</div><div class="num" style="font-size:24px;font-weight:700">${money(sum(x.l))}</div><div class="muted">${pl(x.l.length)} in 2026</div></div>`).join('') || '<div class="muted">Nothing Excluded yet.</div>'}</div>
+    <section class="card" style="overflow:hidden">
+      <div style="padding:14px 16px;border-bottom:1px solid #efece7"><h2 style="font-size:15px">Mark a work trip</h2><div class="muted" style="margin-top:3px">Pick the card and the dates, tick what was work, and Exclude them together.</div>
+        <div class="row" style="gap:10px;margin-top:10px;align-items:flex-end">
+          <label class="fld">Account<select data-f="acct">${ACCTS.map(a => `<option value="${a.id}"${a.id === T.acct ? ' selected' : ''}>${a.name}</option>`).join('')}</select></label>
+          <label class="fld">From<input type="date" data-f="from" value="${T.from}" min="2026-01-01" max="2026-12-31"></label>
+          <label class="fld">To<input type="date" data-f="to" value="${T.to}" min="2026-01-01" max="2026-12-31"></label>
+          <label class="fld" style="flex:1 1 160px">Trip name<input id="trip-note" placeholder="e.g. Calgary trip" value="${esc(T.note || '')}"></label>
+        </div></div>
+      ${inTrip.length ? inTrip.map(t => { const e = S.ex[t.id]; return `<label class="chk"><input type="checkbox" data-trip="${t.id}"${e || T.tick[t.id] ? ' checked' : ''}${e ? ' disabled' : ''}><span class="muted num">${t.date}</span>
+        <span><b style="font-weight:600">${esc(t.merchant)}</b> <span class="muted" style="font-size:12px">${D.catById[t.cat].name}</span>${e ? ` <span class="tag">Already Excluded</span>` : ''}</span><span class="num">${money(t.amount, true)}</span></label>`; }).join('')
+        : `<div class="muted" style="padding:14px 16px">No transactions on ${acctName(T.acct)} in those dates${loaded[T.acct + ':' + Math.floor(lo / 100)] ? '' : ' (that month’s Statement isn’t loaded yet)'}.</div>`}
+      <div class="row" style="padding:12px 14px;border-top:1px solid #efece7;background:#faf9f7;align-items:center;justify-content:space-between"><span class="muted">${nt ? pl(nt) + ' ticked · ' + money(sum(inTrip.filter(t => T.tick[t.id] && !S.ex[t.id])), true) : 'Tick the work transactions above.'}</span>
+        <button class="btn pri" data-a="tripapply"${nt ? '' : ' disabled'}>Exclude ${nt || ''} as Work expense</button></div>
+    </section>
+    ${ms.map(m => `<section><h2 style="font-size:13px;color:#55524d;margin:6px 0 8px">${D.months[m]} 2026 · ${money(sum(ex.filter(t => t.m === m)), true)}</h2><div class="card" style="padding:4px 8px">${ex.filter(t => t.m === m).map(t => txRow(t, { merchant: true })).join('')}</div></section>`).join('')}
+  </div>`;
+}
+
 const app = document.getElementById('app'), nav = document.getElementById('nav'), right = document.getElementById('hdr-right'), picker = document.getElementById('picker');
 function render() {
   const open = ALERTS.filter(a => stOf(a) === 'open').length;
-  nav.innerHTML = [['spend', 'Spend'], ['statements', 'Statements'], ['alerts', 'Alerts']].map(p => `<button class="${S.page === p[0] ? 'on' : ''}" data-a="go" data-v="${p[0]}">${p[1]}${p[0] === 'alerts' && open ? `<span class="n">${open}</span>` : ''}</button>`).join('') + '<span>Transactions</span><span>Rules</span>';
+  nav.innerHTML = [['spend', 'Spend'], ['statements', 'Statements'], ['alerts', 'Alerts'], ['excluded', 'Excluded']].map(p => `<button class="${S.page === p[0] ? 'on' : ''}" data-a="go" data-v="${p[0]}">${p[1]}${p[0] === 'alerts' && open ? `<span class="n">${open}</span>` : ''}</button>`).join('') + '<span>Transactions</span><span>Rules</span>';
   right.innerHTML = S.page === 'spend' ? RANGES.map(o => `<button class="pill ${o[0] === S.sp.range && S.sp.month === null ? 'on' : ''}" data-a="range" data-v="${o[0]}">${o[1]}</button>`).join('') : S.page === 'statements' ? '' : '';
-  app.innerHTML = S.page === 'statements' ? viewStatements() : S.page === 'alerts' ? viewAlerts() : viewSpend();
+  app.innerHTML = S.page === 'statements' ? viewStatements() : S.page === 'alerts' ? viewAlerts() : S.page === 'excluded' ? viewExcluded() : viewSpend();
   bindDrop();
 }
 function go(p) { S.page = p; if (location.hash.slice(1) !== p) location.hash = p; scrollTo(0, 0); }
@@ -351,8 +422,8 @@ function importFiles(names) {
         const k = acct + ':' + m, n = D.tx.filter(t => t.acct === acct && t.m === m).length;
         if (loaded[k]) { q.state = 'skipped'; q.msg = `${acctName(acct)}, ${D.months[m]} 2026 is already loaded. All ${n} transactions were duplicates, so none were added.`; }
         else { loaded[k] = { importedOn: TODAY }; const tx = D.tx.filter(t => t.acct === acct && t.m === m);
-          q.state = 'added'; q.key = k; q.m = m; q.uncat = tx.filter(t => t.cat === 'uncat').length;
-          q.msg = `${acctName(acct)}, ${D.months[m]} 1–${[31,28,31,30,31,30,31,31,30,31,30,31][m]} 2026 · ${pl(n)} added · ${money(sum(tx.filter(isSpend)))} Spend. Rules sorted them into Categories.`; }
+          q.state = 'added'; q.key = k; q.m = m; q.uncat = tx.filter(t => t.cat === 'uncat').length; if (!S.imp.review) { S.imp.review = k; S.imp.tick = {}; }
+          q.msg = `${acctName(acct)}, ${D.months[m]} 1–${[31,28,31,30,31,30,31,31,30,31,30,31][m]} 2026 · ${pl(n)} added · ${money(sum(tx.filter(counted)))} Spend. Rules sorted them into Categories${tx.some(t => S.ex[t.id]) ? ' and Excluded ' + tx.filter(t => S.ex[t.id]).length + ' (LinkedIn, a work expense)' : ''}.`; }
       }
       render();
     }, 900 + i * 700);
@@ -381,11 +452,29 @@ document.addEventListener('click', e => {
   else if (a === 'uncat') { P.cat = 'uncat'; P.merch = null; P.month = +v; go('spend'); }
   else if (a === 'askremove') I.confirm = v;
   else if (a === 'cancel') I.confirm = null;
-  else if (a === 'remove') { delete loaded[v]; I.confirm = null; if (I.hl === v) I.hl = null; }
+  else if (a === 'remove') { delete loaded[v]; I.confirm = null; if (I.hl === v) I.hl = null; if (I.review === v) I.review = null; }
+  else if (a === 'expick') S.pick = +v;
+  else if (a === 'excancel') S.pick = null;
+  else if (a === 'exclude') { const p = v.split(':'); S.ex[p[0]] = { reason: p[1], note: '', by: 'you', on: TODAY }; S.pick = null; }
+  else if (a === 'putback') delete S.ex[v];
+  else if (a === 'review') { I.review = v; I.tick = {}; }
+  else if (a === 'rvdone') { I.review = null; I.tick = {}; }
+  else if (a === 'rvapply') { const r = document.getElementById('rv-reason').value, note = document.getElementById('rv-note').value.trim(); Object.keys(I.tick).forEach(id => { if (I.tick[id]) S.ex[id] = { reason: r, note, by: 'you', on: TODAY }; }); I.tick = {}; }
+  else if (a === 'tripapply') { const note = document.getElementById('trip-note').value.trim(); Object.keys(S.trip.tick).forEach(id => { if (S.trip.tick[id] && !S.ex[id]) S.ex[id] = { reason: 'work', note, by: 'you', on: TODAY }; }); S.trip.tick = {}; }
   render();
 });
 picker.addEventListener('change', () => importFiles([...picker.files].map(f => f.name)));
-const fromHash = () => { const h = location.hash.slice(1); if (['spend', 'statements', 'alerts'].includes(h)) S.page = h; };
+document.addEventListener('input', e => {
+  if (e.target.id === 'rv-note') S.imp.note = e.target.value;
+  if (e.target.id === 'trip-note') S.trip.note = e.target.value;
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset.t) { S.imp.tick[el.dataset.t] = el.checked; render(); }
+  else if (el.dataset.trip) { S.trip.tick[el.dataset.trip] = el.checked; render(); }
+  else if (el.dataset.f) { S.trip[el.dataset.f] = el.value; S.trip.tick = {}; render(); }
+});
+const fromHash = () => { const h = location.hash.slice(1); if (['spend', 'statements', 'alerts', 'excluded'].includes(h)) S.page = h; };
 addEventListener('hashchange', () => { fromHash(); render(); });
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 150); });
 fromHash(); render();

@@ -28,3 +28,12 @@ B1 (Alert strip) was picked: Alerts are critical and should be resolved quickly.
 - **Alerts**: Needs a look / Handled / All, filtered by type, grouped by month, with Reopen for Handled Alerts.
 
 The import only pretends to read PDFs: it takes the Account and month from the file name.
+
+## Round 4: Excluded transactions
+
+New requirement: work expenses and other reimbursed charges must be left out of Spend. The prototype adds:
+
+- **At import:** a Review step after each import; tick transactions to Exclude with a reason and note. A Rule (`LINKEDIN` → Exclude, Work expense) Excludes some automatically.
+- **Afterwards:** "Exclude…" on any transaction in the merchant list, with a reason.
+- **Excluded page:** totals per reason, "Mark a work trip" (Account + dates → tick → Exclude together), and every Excluded transaction with Put back.
+- Spend shows the Excluded total for what you're looking at.
