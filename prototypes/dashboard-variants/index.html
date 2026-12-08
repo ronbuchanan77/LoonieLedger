@@ -177,6 +177,9 @@ const ALL = [0,1,2,3,4,5,6,7,8,9,10,11];
 const SPEND = D.cats.filter(c => !c.excluded);
 const ACCTS = [{ id: 'Visa', name: 'Scotia Momentum Visa', type: 'Credit Card', last4: '4417', file: 'Momentum_Visa' }, { id: 'Chequing', name: 'Chequing', type: 'Bank Account', last4: '0921', file: 'Chequing' }];
 const acctName = id => ACCTS.find(a => a.id === id).name;
+const DIM = [31,28,31,30,31,30,31,31,30,31,30,31];
+// Card Statements run mid-month to mid-month and count in the month they end
+const period = (acct, m) => acct === 'Visa' ? `${m ? D.months[m - 1] : 'Dec'} 15 – ${D.months[m]} 14` : `${D.months[m]} 1 – ${D.months[m]} ${DIM[m]}`;
 const TODAY = 'Dec 8';
 // Alerts: the current four, plus older ones already handled
 const HIST = [
@@ -330,7 +333,7 @@ function viewStatements() {
         <button class="btn pri" data-a="rvapply"${n ? '' : ' disabled'}>Exclude ${n || ''} ticked</button><button class="btn" data-a="rvdone">Done</button></div>
       </section>`; })() : ''}
     <section class="card" style="padding:14px 16px">
-      <h2 style="font-size:15px">What's loaded</h2><div class="muted" style="margin:2px 0 12px">One square per Account per month. Dashed squares are missing: tap one to import it.</div>
+      <h2 style="font-size:15px">What's loaded</h2><div class="muted" style="margin:2px 0 12px">One square per Account per month. Card Statements count in the month they end (Nov 15 – Dec 14 is December). Dashed squares are missing: tap one to import it.</div>
       <div class="scroll"><div class="cov"><span></span>${ALL.map(m => `<span class="muted" style="text-align:center;font-size:12px;font-weight:600">${D.months[m]}</span>`).join('')}
         ${ACCTS.map(a => `<div style="display:flex;flex-direction:column;justify-content:center"><b>${a.name}</b><span class="muted" style="font-size:12px">${a.type} ·· ${a.last4}</span></div>
           ${ALL.map(m => { const k = a.id + ':' + m, have = !!loaded[k], n = have ? vis.filter(t => t.acct === a.id && t.m === m).length : 0;
@@ -341,7 +344,7 @@ function viewStatements() {
     <section class="card" style="overflow:hidden">
       <div style="padding:14px 16px"><h2 style="font-size:15px">All Statements</h2></div>
       <div class="scroll" style="max-height:440px"><table style="min-width:680px"><thead><tr><th>Account</th><th>Period</th><th>File</th><th style="text-align:right">Transactions</th><th style="text-align:right">Spend</th><th>Imported</th><th></th></tr></thead><tbody>
-      ${list.map(r => `<tr id="st-${r.key.replace(':', '-')}" class="${I.hl === r.key ? 'hl' : ''}"><td><b style="font-weight:600">${r.a.name}</b></td><td class="num">${D.months[r.m]} 1 – ${D.months[r.m]} ${[31,28,31,30,31,30,31,31,30,31,30,31][r.m]}</td><td class="muted" style="font-size:12px;overflow-wrap:anywhere">${r.file}</td><td class="num" style="text-align:right">${r.n}</td><td class="num" style="text-align:right">${money(r.spend)}</td><td class="muted num">${r.on}</td>
+      ${list.map(r => `<tr id="st-${r.key.replace(':', '-')}" class="${I.hl === r.key ? 'hl' : ''}"><td><b style="font-weight:600">${r.a.name}</b></td><td class="num">${period(r.a.id, r.m)}</td><td class="muted" style="font-size:12px;overflow-wrap:anywhere">${r.file}</td><td class="num" style="text-align:right">${r.n}</td><td class="num" style="text-align:right">${money(r.spend)}</td><td class="muted num">${r.on}</td>
         <td style="text-align:right;white-space:nowrap">${I.confirm === r.key ? `<span class="muted">Remove its ${r.n} transactions?</span> <button class="btn" style="border-color:#b42318;color:#b42318" data-a="remove" data-v="${r.key}">Remove</button> <button class="link" data-a="cancel">Cancel</button>` : `<button class="link" style="color:#55524d" data-a="askremove" data-v="${r.key}">Remove…</button>`}</td></tr>`).join('')}
       </tbody></table></div>
     </section>
@@ -423,7 +426,7 @@ function importFiles(names) {
         if (loaded[k]) { q.state = 'skipped'; q.msg = `${acctName(acct)}, ${D.months[m]} 2026 is already loaded. All ${n} transactions were duplicates, so none were added.`; }
         else { loaded[k] = { importedOn: TODAY }; const tx = D.tx.filter(t => t.acct === acct && t.m === m);
           q.state = 'added'; q.key = k; q.m = m; q.uncat = tx.filter(t => t.cat === 'uncat').length; if (!S.imp.review) { S.imp.review = k; S.imp.tick = {}; }
-          q.msg = `${acctName(acct)}, ${D.months[m]} 1–${[31,28,31,30,31,30,31,31,30,31,30,31][m]} 2026 · ${pl(n)} added · ${money(sum(tx.filter(counted)))} Spend. Rules sorted them into Categories${tx.some(t => S.ex[t.id]) ? ' and Excluded ' + tx.filter(t => S.ex[t.id]).length + ' (LinkedIn, a work expense)' : ''}.`; }
+          q.msg = `${acctName(acct)}, ${period(acct, m)} 2026 · ${pl(n)} added · ${money(sum(tx.filter(counted)))} Spend. Rules sorted them into Categories${tx.some(t => S.ex[t.id]) ? ' and Excluded ' + tx.filter(t => S.ex[t.id]).length + ' (LinkedIn, a work expense)' : ''}.`; }
       }
       render();
     }, 900 + i * 700);
