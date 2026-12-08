@@ -58,9 +58,19 @@ td{padding:6px 10px;border-top:1px solid #f0f0f3}
 .pill.on{background:#1c1b1a;color:#fff;border-color:#1c1b1a}
 .tm{position:relative;height:clamp(320px,52vh,480px);border-radius:10px;overflow:hidden;background:#eeebe6}
 .tile{position:absolute;border:2px solid #fbfaf8;border-radius:8px;color:#fff;text-align:left;padding:10px 12px;overflow:hidden;display:flex;flex-direction:column;gap:2px}
-.badge{margin-top:auto;align-self:flex-start;background:#fff;color:#9a3412;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:700}
+.badge{position:absolute;top:8px;right:8px;background:#fff;color:#9a3412;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:700}
 .prow{width:100%;display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:10px;align-items:center;border:0;border-radius:6px;padding:9px 8px;background:transparent;text-align:left}
 .prow:hover{background:#f5f3ef}
+.acard{background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.acard.done{background:#f7f6f4;border-color:#e7e4df}
+.acard.done .kind{color:#55524d}
+.strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}
+.strip>.acard{flex:0 0 min(290px,78vw);scroll-snap-align:start}
+.tabs{display:flex;background:#eeebe6;border-radius:8px;padding:2px;margin:10px 12px 0}
+.tabs button{flex:1;border:0;border-radius:6px;padding:8px;background:transparent;min-height:36px}
+.tabs button.on{background:#fff;font-weight:600}
+.navb{border:0;background:transparent;padding:6px 10px;color:#55524d;border-radius:6px}
+.navb .n{background:#c2410c;color:#fff;border-radius:9px;padding:0 7px;font-size:11px;font-weight:700;margin-left:4px}
 /* C */
 .c{background:#f3f5f8;color:#16202c;min-height:100vh;padding:22px clamp(14px,3vw,26px) 30px;display:flex;flex-direction:column;gap:16px}
 .hm{display:grid;grid-template-columns:120px repeat(12,minmax(44px,1fr)) 70px;gap:4px;min-width:820px}
@@ -151,10 +161,10 @@ const pl = n => n + (n === 1 ? ' transaction' : ' transactions');
 const sum = l => l.reduce((a, t) => a + t.amount, 0);
 const ALL = [0,1,2,3,4,5,6,7,8,9,10,11];
 const SPEND = D.cats.filter(c => !c.excluded);
-const VARIANTS = [['ranked', 'A · Ranked bars'], ['treemap', 'B · Treemap'], ['heatmap', 'C · Heatmap']];
-const S = { v: 'ranked',
+const VARIANTS = [['strip', 'B1 · Alert strip'], ['panel', 'B2 · Alerts panel']];
+const S = { v: 'strip',
   a: { range: '3m', acct: 'all', cat: null, month: null, over: {}, dismissed: {} },
-  b: { range: '3m', cat: null, merch: null, month: null },
+  b: { range: '3m', cat: null, merch: null, month: null, st: {}, panel: 'breakdown', past: false, fromAlert: false },
   c: { mode: 'usual', cat: 'dining', m: 10 } };
 const months = (range, month) => month !== null ? [month] : range === 'm' ? [11] : range === '3m' ? [9,10,11] : ALL;
 const prior = (range, month) => month !== null ? (month > 0 ? [month-1] : []) : range === 'm' ? [10] : range === '3m' ? [6,7,8] : [];
@@ -246,11 +256,19 @@ function layout(items, x, y, w, h, out) {
   else { layout(a, x, y, w, h*f, out); layout(b, x, y + h*f, w, h*(1-f), out); }
 }
 
-function viewB() {
+const alertCard = (a, st) => `<div class="acard${st !== 'active' ? ' done' : ''}">
+  <div class="kind">${a.kind} · ${D.months[a.m]}</div><div style="font-weight:600">${esc(a.title)}</div><div class="muted" style="font-size:12px">${esc(a.body)}</div>
+  <div class="row" style="gap:6px;margin-top:auto;padding-top:8px">${st === 'active'
+    ? `<button class="btn" data-a="b-inspect" data-v="${a.id}">Inspect</button>${a.kind === 'Price increase' ? `<button class="btn" data-a="b-ack" data-v="${a.id}">OK, new price</button>` : ''}<button class="btn" style="border:0;background:transparent" data-a="b-dismiss" data-v="${a.id}">Dismiss</button>`
+    : `<span class="muted" style="font-size:12px;align-self:center">${st === 'ack' ? 'New price accepted' : 'Dismissed'}</span><button class="btn" style="border:0;background:transparent;color:#0a5bc4" data-a="b-undo" data-v="${a.id}">Undo</button>`}</div></div>`;
+
+function viewB(mode) {
   const s = S.b, sp = D.tx.filter(isSpend);
+  const stOf = a => s.st[a.id] || 'active';
+  const active = D.alerts.filter(a => stOf(a) === 'active'), handled = D.alerts.filter(a => stOf(a) !== 'active');
   const rm = months(s.range, s.month), pm = prior(s.range, s.month);
   const inR = sp.filter(t => rm.includes(t.m)), inP = sp.filter(t => pm.includes(t.m));
-  const alertsIn = D.alerts.filter(a => rm.includes(a.m));
+  const alertsIn = active.filter(a => rm.includes(a.m));
   let items;
   if (!s.cat) items = SPEND.map(c => { const l = inR.filter(t => t.cat === c.id); return { key: c.id, name: c.name, color: c.color, v: sum(l), n: l.length, prev: sum(inP.filter(t => t.cat === c.id)), alerts: alertsIn.filter(a => a.cat === c.id).length }; });
   else { const by = {};
@@ -276,11 +294,16 @@ function viewB() {
   const mt = ALL.map(m => sum(sp.filter(t => t.m === m && (!s.cat || t.cat === s.cat)))), maxM = Math.max(...mt) || 1;
   return `<div class="b"><header>
     <div class="row" style="align-items:center;gap:18px"><b style="font-size:15px">LoonieTracker</b>
-      <nav aria-label="Sections" class="row" style="gap:4px"><span style="padding:6px 12px;border-radius:6px;background:#1c1b1a;color:#fff;font-weight:600">Spend</span><span style="padding:6px 10px;color:#55524d">Transactions</span><span style="padding:6px 10px;color:#55524d">Rules</span><span style="padding:6px 10px;color:#55524d">Alerts · ${D.alerts.length}</span></nav></div>
+      <nav aria-label="Sections" class="row" style="gap:4px"><span style="padding:6px 12px;border-radius:6px;background:#1c1b1a;color:#fff;font-weight:600">Spend</span><span style="padding:6px 10px;color:#55524d">Transactions</span><span style="padding:6px 10px;color:#55524d">Rules</span><button class="navb" data-a="b-alerts">Alerts<span class="n">${active.length}</span></button></nav></div>
     <div class="row" role="group" aria-label="Date range" style="gap:4px">${RANGES.map(o => `<button class="pill ${o[0] === s.range && s.month === null ? 'on' : ''}" data-a="b-range" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>
   </header>
   <div class="row" style="gap:20px;padding:20px clamp(14px,3vw,24px)">
     <section style="flex:999 1 520px;display:flex;flex-direction:column;gap:12px">
+      ${mode === 'strip' ? `<div id="alerts" style="display:flex;flex-direction:column;gap:8px;padding-bottom:6px;border-bottom:1px solid #e7e4df">
+        <div class="row" style="align-items:center;justify-content:space-between"><h2 style="font-size:15px">${active.length ? 'Needs a look · ' + active.length : 'Nothing needs a look'}</h2>
+        ${handled.length ? `<button class="navb" data-a="b-past">${s.past ? 'Hide' : 'Show'} ${handled.length} handled</button>` : ''}</div>
+        ${active.length || s.past ? `<div class="strip">${active.map(a => alertCard(a, 'active')).join('')}${s.past ? handled.map(a => alertCard(a, stOf(a))).join('') : ''}</div>` : ''}
+      </div>` : ''}
       <div class="row" style="align-items:baseline;gap:10px">
         <button data-a="b-top" style="border:0;background:transparent;padding:0;font-size:22px;font-weight:700;color:${s.cat ? '#0a5bc4' : '#1c1b1a'}">All Spend</button>
         ${s.cat ? `<span aria-hidden="true" style="font-size:22px;color:#9b968f">›</span><span style="font-size:22px;font-weight:700">${D.catById[s.cat].name}</span>` : ''}
@@ -293,8 +316,13 @@ function viewB() {
       </div>
     </section>
     <aside class="card" style="flex:1 1 280px;border-color:#e7e4df;display:flex;flex-direction:column;max-height:720px">
+      ${mode === 'panel' ? `<div class="tabs" role="group" aria-label="Side panel"><button class="${s.panel === 'breakdown' ? 'on' : ''}" data-a="b-panel" data-v="breakdown">Breakdown</button><button class="${s.panel === 'alerts' ? 'on' : ''}" data-a="b-panel" data-v="alerts">Alerts · ${active.length}</button></div>` : ''}
+      ${mode === 'panel' && s.panel === 'alerts' ? `<div class="scroll" style="padding:12px;display:flex;flex-direction:column;gap:10px">
+        ${active.length ? active.map(a => alertCard(a, 'active')).join('') : '<div class="muted" style="padding:8px">Nothing needs a look right now.</div>'}
+        ${handled.length ? `<h3 style="font-size:12px;color:#55524d;margin:8px 0 0;font-weight:600">Handled</h3>${handled.map(a => alertCard(a, stOf(a))).join('')}` : ''}</div>` : `
+      ${mode === 'panel' && s.fromAlert ? '<button class="navb" style="align-self:flex-start;margin:8px 8px 0;color:#0a5bc4" data-a="b-panel" data-v="alerts">‹ Back to Alerts</button>' : ''}
       <div style="padding:14px 16px;border-bottom:1px solid #efece7"><h2 style="font-size:15px">${esc(title)}</h2><div class="muted" style="margin-top:2px">${sub}</div></div>
-      <div class="scroll" style="padding:6px 8px">${prow}</div>
+      <div class="scroll" style="padding:6px 8px">${prow}</div>`}
     </aside>
   </div></div>`;
 }
@@ -357,11 +385,11 @@ function viewC() {
 
 const app = document.getElementById('app'), sw = document.getElementById('sw');
 function render() {
-  app.innerHTML = S.v === 'treemap' ? viewB() : S.v === 'heatmap' ? viewC() : viewA();
+  app.innerHTML = viewB(S.v);
   const i = VARIANTS.findIndex(v => v[0] === S.v);
-  sw.innerHTML = `<button class="ar" data-a="go" data-v="${VARIANTS[(i + 2) % 3][0]}" aria-label="Previous prototype">‹</button>` +
+  sw.innerHTML = `<button class="ar" data-a="go" data-v="${VARIANTS[(i + VARIANTS.length - 1) % VARIANTS.length][0]}" aria-label="Previous prototype">‹</button>` +
     VARIANTS.map(v => `<button class="${v[0] === S.v ? 'on' : ''}" data-a="go" data-v="${v[0]}">${v[1]}</button>`).join('') +
-    `<button class="ar" data-a="go" data-v="${VARIANTS[(i + 1) % 3][0]}" aria-label="Next prototype">›</button>`;
+    `<button class="ar" data-a="go" data-v="${VARIANTS[(i + 1) % VARIANTS.length][0]}" aria-label="Next prototype">›</button>`;
 }
 const toggle = (o, k, v) => { o[k] = o[k] === v ? null : v; };
 document.addEventListener('click', e => {
@@ -376,7 +404,14 @@ document.addEventListener('click', e => {
   else if (a === 'a-dismiss') A.dismissed[v] = true;
   else if (a === 'a-inspect') { const al = D.alerts.find(x => x.id === v); A.cat = al.cat; A.month = al.m; }
   else if (a === 'b-range') { B.range = v; B.month = null; B.merch = null; }
-  else if (a === 'b-top') { B.cat = null; B.merch = null; }
+  else if (a === 'b-top') { B.cat = null; B.merch = null; B.fromAlert = false; }
+  else if (a === 'b-alerts') { if (S.v === 'panel') B.panel = 'alerts'; else { render(); document.getElementById('alerts').scrollIntoView({ behavior: 'smooth' }); return; } }
+  else if (a === 'b-panel') { B.panel = v; if (v === 'alerts') B.fromAlert = false; }
+  else if (a === 'b-past') B.past = !B.past;
+  else if (a === 'b-inspect') { const al = D.alerts.find(x => x.id === v); B.cat = al.cat; B.merch = al.merchant || null; B.month = al.m; B.panel = 'breakdown'; B.fromAlert = true; }
+  else if (a === 'b-ack') B.st[v] = 'ack';
+  else if (a === 'b-dismiss') B.st[v] = 'dismissed';
+  else if (a === 'b-undo') delete B.st[v];
   else if (a === 'b-tile') { if (!B.cat) { B.cat = v; B.merch = null; } else toggle(B, 'merch', v); }
   else if (a === 'b-month') { toggle(B, 'month', +v); B.merch = null; }
   else if (a === 'c-mode') C.mode = v;
@@ -392,11 +427,11 @@ document.addEventListener('change', e => {
 document.addEventListener('keydown', e => {
   if (e.target.closest('input,select,textarea,[contenteditable]')) return;
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-  const i = VARIANTS.findIndex(v => v[0] === S.v); S.v = VARIANTS[(i + (e.key === 'ArrowRight' ? 1 : 2)) % 3][0]; location.hash = S.v; render();
+  const i = VARIANTS.findIndex(v => v[0] === S.v); S.v = VARIANTS[(i + (e.key === 'ArrowRight' ? 1 : VARIANTS.length - 1)) % VARIANTS.length][0]; location.hash = S.v; render();
 });
 const fromHash = () => { const h = location.hash.slice(1); if (VARIANTS.some(v => v[0] === h)) S.v = h; };
 addEventListener('hashchange', () => { fromHash(); render(); });
-addEventListener('resize', () => { if (S.v === 'treemap') render(); });
+addEventListener('resize', render);
 fromHash(); render();
 }
 </script>
