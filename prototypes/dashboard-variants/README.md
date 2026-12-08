@@ -8,4 +8,4 @@ Three clickable directions, all running on the same made-up sample data (one yea
 - **B: Treemap drill-down** (`Treemap.dc.html`): Categories as sized blocks; click into merchants, then into transactions. A month strip filters time.
 - **C: Category × month heatmap** (`Heatmap.dc.html`): a grid of every Category against every month, shaded by amount or by change from usual, with Alerts marked on the squares.
 
-These are design-canvas files (`.dc.html`) that only run inside the claude.ai Design canvas. They are not app code. Once a direction is chosen, the winner gets rebuilt in SwiftUI and this folder is deleted.
+`index.html` is the same three variants as one plain web page that works anywhere, including on an iPad: switch between them with the bar at the bottom. The `.dc.html` files are the same designs for the claude.ai Design canvas. They are not app code. Once a direction is chosen, the winner gets rebuilt in SwiftUI and this folder is deleted.
