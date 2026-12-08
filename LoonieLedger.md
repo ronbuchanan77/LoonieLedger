@@ -45,7 +45,14 @@ Support drag-and-drop or file-picker import of single or multiple Scotiabank PDF
   * **Uncategorized** is assigned when no Rule matches. It cannot be deleted, and its count is shown as a to-do list for new Rules.
   * **Transfer** holds money moving between the user's own Accounts (e.g., paying the Visa from chequing). It is excluded from every Spend total. Until automatic detection exists (issue #2), Starter Rules catch the obvious cases and the user fixes misses by re-categorizing.
 * **Many-to-Many Tags:** Users can attach zero or more flexible tags to any transaction (e.g., `#tax-deductible`, `#reimbursable`, `#vacation-2026`, `#recurring`, `#impulse`).
-* **Editing:** Users can edit a transaction's merchant name, category, tags and notes, or exclude it. There is no manual (cash) entry and no transaction splitting in v1.
+* **Editing:** Users can edit a transaction's merchant name, category, tags and notes. There is no manual (cash) entry and no transaction splitting in v1.
+* **Excluded transactions (work and reimbursed expenses):** Some charges on a statement are not the user's own spending, most often work travel and other expenses that get reimbursed. The user can **Exclude** any transaction with an **Exclusion Reason** (*Work expense*, *Paid back by someone else*, *Not mine*, *Other*) and an optional note (e.g. "Calgary trip").
+  * An Excluded transaction keeps its Category and Tags but is left out of every Spend total, chart, comparison and Alert calculation. It is never deleted, and **Put back** reverses it at any time.
+  * **At import:** after each import the user can review the newly added transactions and tick any to Exclude before they reach the dashboard. Rules can also Exclude automatically (see §3.3), and those arrive already marked, with the Rule named.
+  * **Afterwards:** any transaction can be Excluded from wherever it is shown (merchant list, transactions table, Alert inspection).
+  * **Work trip in one go:** pick an Account and a date range; the app lists that range's transactions, the user ticks the ones that were work, and they are Excluded together with one note.
+  * **Excluded view:** a list of everything Excluded, grouped by month, with totals per reason and Put back on each row. The Spend dashboard shows the Excluded total for the selected period, linking to this view.
+  * Exclusion is recorded like any other edit: by a Rule (with `matched_rule_id`) or by the user (manual override, never undone by re-running Rules).
 * **Manual Override Protection:** Setting `is_manual_override = true` prevents future rule re-runs from overwriting user edits unless the user explicitly forces a reset.
 
 ---
@@ -59,6 +66,7 @@ Allow users to automate categorization and tagging with predictable, transparent
   * Match against `account` or `day_of_week` (e.g., weekday vs. weekend).
 * **Rule Actions:**
   * Set `Primary Category`
+  * Exclude from Spend, with an Exclusion Reason (e.g. `LINKEDIN` → Exclude, *Work expense*)
   * Add/Remove `Tags`
   * Override `Normalized Merchant Name`
 * **Execution Order & Short-Circuiting:**
@@ -75,7 +83,7 @@ Allow users to automate categorization and tagging with predictable, transparent
 ### 3.4 Alerts Engine (12-Month Rolling)
 Run deterministic statistical checks whenever a new statement is imported (or on demand) to surface actionable insights without noise.
 
-* **Alert Types to Detect:**
+* **Alert Types to Detect** (Excluded transactions and Transfers are never considered):
   1. **Subscription Price Creep:** Recurring merchant charge with the same cadence (monthly/annual) increases by >3% or >$1.00 compared to prior occurrences.
   2. **New Recurring Charge:** A merchant appears on a regular cadence for the 2nd or 3rd consecutive month.
   3. **Duplicate Charge Alert:** Same merchant and exact same amount within 48 hours.
@@ -151,6 +159,7 @@ CREATE TABLE rules (
     target_category_id TEXT REFERENCES categories(id),
     override_merchant_name TEXT,
     add_tags_json TEXT,                  -- Array of tag names to attach
+    exclusion_reason TEXT,               -- Set: matching transactions are Excluded with this reason
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -168,7 +177,9 @@ CREATE TABLE transactions (
     category_id TEXT REFERENCES categories(id),
     matched_rule_id TEXT REFERENCES rules(id),
     is_manual_override BOOLEAN DEFAULT 0,
-    is_excluded BOOLEAN DEFAULT 0,
+    is_excluded BOOLEAN DEFAULT 0,       -- Left out of Spend and Alerts
+    exclusion_reason TEXT,               -- 'work' | 'paid_back' | 'not_mine' | 'other'
+    exclusion_note TEXT,                 -- e.g. 'Calgary trip'
     notes TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
@@ -212,6 +223,7 @@ CREATE TABLE alerts (
   * `PDFKit` coordinate-based Scotiabank statement parser with carry-forward dates, multi-line folding and deduplication hashing, with unit tests.
   * Rules engine with priority order, dry-run preview and `"Create Rule from Transaction"`.
   * `NavigationSplitView` shell with a searchable transactions table where Category and Tags can be edited.
+  * Excluding transactions (single, at import review, work-trip range, by Rule) and the Excluded view.
   * One dashboard chart: Spend by Category for the selected date range, clickable to see its transactions.
 * **Milestone 2: Full dashboard**
   * Monthly trend, Tag breakdown, Top Merchants and the remaining drill-downs from §3.5.

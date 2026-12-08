@@ -14,6 +14,13 @@ _Avoid_: Debit, outflow, expense, withdrawal
 Money moving between two of the user's own Accounts, such as paying a Credit Card from a Bank Account. A Transfer is never Spend; transactions in the Transfer Category are left out of every Spend total.
 _Avoid_: Internal transfer, movement
 
+**Excluded**:
+A transaction the user has taken out of Spend for a stated reason, most often a work expense that will be reimbursed. It keeps its Category and Tags, is left out of every Spend total and every Alert, and can be put back at any time.
+_Avoid_: Dismissed (that is for Alerts), hidden, ignored, deleted
+
+**Exclusion Reason**:
+Why a transaction is Excluded: Work expense, Paid back by someone else, Not mine, or Other.
+
 **Refund**:
 Money a merchant returns to the user for an earlier purchase. A Refund reduces Spend; it is not income.
 _Avoid_: Credit, return, reversal
