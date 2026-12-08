@@ -7,7 +7,7 @@ Build a fast, local-first, native macOS application in **Swift / SwiftUI** to tr
 
 **Core Philosophy:**
 * **100% Local & Offline (v1):** No cloud sync, no Plaid/Open Banking APIs, no external AI calls in v1. All data lives locally in SQLite on the user's Mac.
-* **Deterministic & Auditable:** Every automated tag/category assignment must be traceable to a specific rule or manual edit. Whether statements are still balance-checked (which needs money-coming-in rows) is open: see issue #1.
+* **Deterministic & Auditable:** Every automated tag/category assignment must be traceable to a specific rule or manual edit. Statements are **not** balance-checked: the app does not track account balances at all (see [ADR 0001](docs/adr/0001-no-balance-reconciliation.md)).
 * **Future-Ready Architecture:** Data models must cleanly separate raw statement data, normalized merchants, deterministic rules, and generated Alerts so an external LLM integration can be plugged into summarized views in v2 without schema rewrites.
 
 ---
@@ -22,21 +22,20 @@ Build a fast, local-first, native macOS application in **Swift / SwiftUI** to tr
 
 ## 3. Core Functional Requirements
 
-### 3.1 Scotiabank PDF Statement Ingestion & Reconciliation
+### 3.1 Scotiabank PDF Statement Ingestion
 Support drag-and-drop or file-picker import of single or multiple Scotiabank PDF statements. Every **Account** is either a **Bank Account** (chequing or savings, treated alike) or a **Credit Card**. USD sections are converted to CAD using the CAD amount printed on the statement; the original USD amount stays visible on the transaction.
 
 **Parser Requirements (Handling Scotiabank PDF Quirks):**
 1. **Coordinate-Based Table Extraction:** Do not rely on naive plain-text dumping. Use `PDFKit` bounding boxes (`X` coordinates) to map text tokens into columns (`Date`, `Description`, `Debit/Withdrawal`, `Credit/Deposit`, `Balance`).
-2. **Statement Header Metadata Extraction:** Extract Account Type, Masked Account Number/Name, Currency (`CAD`/`USD`), Statement Period (`Start Date` to `End Date`), Opening Balance, and Closing Balance.
+2. **Statement Header Metadata Extraction:** Extract Account Type, Masked Account Number/Name, Currency (`CAD`/`USD`), and Statement Period (`Start Date` to `End Date`). Opening and closing balances are not read.
 3. **Carry-Forward Dates:** Scotiabank statements often print the date only on the first transaction of a given day and leave the date column blank for subsequent transactions on the same day. The parser must carry forward the last seen valid date within the active table block and resolve the year using the statement period (handling Dec → Jan year rollovers accurately).
 4. **Multi-Line Description Folding:** Continuation lines (e.g., merchant location, reference IDs, foreign exchange rates) lack a date and amount/balance in the numeric columns. Fold these lines onto the preceding parent transaction's `raw_description`.
 5. **Deduplication Fingerprinting:** Generate a deterministic `import_fingerprint` hash for every transaction:
    * `SHA256(account_id + date + signed_amount + normalized_raw_desc + daily_occurrence_index)`
    * `daily_occurrence_index` ensures two identical purchases on the same day (e.g., two $3.50 coffees) are both imported, while re-importing an overlapping PDF statement skips duplicates automatically.
-6. **Math Reconciliation** *(open: depends on how money coming in is handled, see issue #1)*:
-   * Verify `Opening Balance + Sum(Credits) - Sum(Debits) == Closing Balance` (and verify row-by-row running balances where present).
-   * Mark statement status as `Verified` or `Needs Review` (if there is a penny discrepancy), surfacing a side-by-side inspection view against the PDF if reconciliation fails.
-7. **Merchant Normalization:** Maintain immutable `raw_description` alongside a cleaned `merchant_name` (stripping trailing store numbers, transaction codes, city/province suffixes, and `AMZN MKTP` / `SQ *` prefixes via configurable cleanup patterns).
+6. **No balance reconciliation:** Balances are never checked or stored. The `Balance` column is recognised only so its numbers are not mistaken for amounts. Whether money-coming-in rows are read at all, beyond Refunds, is still open in issue #1.
+7. **Statement Month:** Every Statement belongs to the calendar month its period **ends** in. A Scotia Visa statement for Nov 15 – Dec 14 is the December Statement. Coverage (which months are loaded) is shown by Statement Month; Spend charts still place each transaction on its own date.
+8. **Merchant Normalization:** Maintain immutable `raw_description` alongside a cleaned `merchant_name` (stripping trailing store numbers, transaction codes, city/province suffixes, and `AMZN MKTP` / `SQ *` prefixes via configurable cleanup patterns).
 
 ---
 
@@ -52,6 +51,7 @@ Support drag-and-drop or file-picker import of single or multiple Scotiabank PDF
   * **Afterwards:** any transaction can be Excluded from wherever it is shown (merchant list, transactions table, Alert inspection).
   * **Work trip in one go:** pick an Account and a date range; the app lists that range's transactions, the user ticks the ones that were work, and they are Excluded together with one note.
   * **Excluded view:** a list of everything Excluded, grouped by month, with totals per reason and Put back on each row. The Spend dashboard shows the Excluded total for the selected period, linking to this view.
+  * Reimbursement itself is **not** tracked (no "awaiting" or "paid back" states): Excluding is the whole feature.
   * Exclusion is recorded like any other edit: by a Rule (with `matched_rule_id`) or by the user (manual override, never undone by re-running Rules).
 * **Manual Override Protection:** Setting `is_manual_override = true` prevents future rule re-runs from overwriting user edits unless the user explicitly forces a reset.
 
@@ -97,21 +97,29 @@ Run deterministic statistical checks whenever a new statement is imported (or on
 
 ---
 
-### 3.5 Main Landing Page: Data Visualization Dashboard
-The app opens directly to the **Dashboard**, designed around clarity and immediate drill-down:
+### 3.5 Main Landing Page: Spend Dashboard
+The app opens on **Spend**. The design was chosen by prototype (`prototypes/dashboard-variants/`, variant B1): a treemap you drill into, with Alerts on top because they are critical and should be resolved quickly.
 
-1. **Global Controls Bar:**
-   * Date Range Selector (`This Month`, `Last 3 Months`, `Last 12 Months`, `Year to Date`, `Custom`).
-   * Account Filter (`All Accounts`, or specific Accounts).
-2. **Spend Summary:** Total Spend for the selected period vs. prior period. No income, cash-flow or savings-rate figures: the dashboard is about where money goes out.
-3. **Interactive Visualizations (Swift Charts):**
-   * **Monthly Spending Trend:** Stacked bar chart by Primary Category over the selected period.
-   * **Category & Tag Breakdown:** Donut/horizontal bar chart showing spending share by Category, with a segmented toggle to view by **Tags**.
-   * **Top Merchants Leaderboard:** Ranked list of top merchants by total spend and transaction count.
-4. **Actionable Alerts Strip:**
-   * Compact horizontal card strip at the top/side of the dashboard showing `Active` Alerts with one-click **Dismiss**, **Acknowledge**, or **Inspect Transactions** buttons.
-5. **Interactive Drill-Down Drawer/Table:**
-   * Clicking any bar segment, category slice, merchant row, or Alert immediately filters a live transaction table below (or in an inspector pane) so the user can inspect, re-tag, or re-categorize transactions in place and watch charts update reactively.
+1. **Top bar:** sections Spend, Statements, Alerts (with a count of Alerts that need a look), Excluded, Transactions, Rules; date range (`This Month`, `Last 3 Months`, `Last 12 Months`, `Custom`) and Account filter.
+2. **Alert strip (first thing on the page):** "Needs a look · N", a horizontally scrolling row of Alert cards, each with **Inspect**, **Accept** (price increases and new recurring charges only) and **Dismiss**, plus a link to the Alerts page. When none are open it says so.
+3. **Missing Statement warning:** when a month in the selected range has no Statement for an Account, a line says so and links to Statements.
+4. **Treemap:** each block is a Category sized by Spend, with share and transaction count; blocks with open Alerts carry a badge. Tapping a Category drills into its merchants; tapping a merchant lists its transactions. A breadcrumb returns to All Spend. The Excluded total for what is shown links to the Excluded view.
+5. **Side panel:** Categories (or merchants) ranked, each compared with the previous period; at merchant level, its transactions, each with Exclude / Put back.
+6. **Month strip:** Spend per month for the last 12 months (for the open Category when drilled in); tapping a month focuses on it.
+7. **Inspect** on an Alert opens its Category (and merchant, if any) for that month.
+
+### 3.6 Statements Screen
+* **Import:** a drop zone plus **Choose PDFs…** (and on the Mac, dropping PDFs anywhere on the window or File › Import Statements, ⌘I). Several files at once. Each file shows progress, then a result: added (Account, period, transactions added, Spend), skipped as a duplicate, or could not be read.
+* **Review after import:** the newly added transactions are listed so the user can tick and Exclude any (see §3.2) before they reach the dashboard.
+* **What's loaded:** a grid with one row per Account and one cell per Statement Month for the last 12 months, showing each Statement's transaction count; missing months are clearly marked and tapping one starts an import.
+* **All Statements:** Account, period, file name, transactions, Spend, import date, and **Remove** (with confirmation; removes that Statement's transactions).
+
+### 3.7 Alerts Screen
+* Tabs **Needs a look**, **Handled** and **All**; filter by Alert type; grouped by month, last 12 months.
+* Handled Alerts show what happened and when ("Dismissed Apr 30", "New price accepted Feb 12") with **Reopen** and **Inspect**.
+
+### 3.8 Excluded Screen
+* Totals per Exclusion Reason; **Mark a work trip** (Account, From, To, trip name, tick, Exclude together); every Excluded transaction grouped by month with who Excluded it (the user or a named Rule) and **Put back**.
 
 ---
 
@@ -134,9 +142,7 @@ CREATE TABLE statements (
     file_hash TEXT UNIQUE NOT NULL,
     period_start DATE NOT NULL,
     period_end DATE NOT NULL,
-    opening_balance_cents INTEGER NOT NULL,
-    closing_balance_cents INTEGER NOT NULL,
-    reconciliation_status TEXT NOT NULL, -- 'verified' | 'needs_review'
+    statement_month TEXT NOT NULL,       -- 'YYYY-MM': the month period_end falls in
     imported_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -224,10 +230,10 @@ CREATE TABLE alerts (
   * Rules engine with priority order, dry-run preview and `"Create Rule from Transaction"`.
   * `NavigationSplitView` shell with a searchable transactions table where Category and Tags can be edited.
   * Excluding transactions (single, at import review, work-trip range, by Rule) and the Excluded view.
-  * One dashboard chart: Spend by Category for the selected date range, clickable to see its transactions.
-* **Milestone 2: Full dashboard**
-  * Monthly trend, Tag breakdown, Top Merchants and the remaining drill-downs from §3.5.
+  * The Spend dashboard (§3.5: Alert strip placeholder, treemap drill-down, side panel, month strip) and the Statements screen (§3.6).
+* **Milestone 2: Dashboard polish**
+  * Tag breakdown, Custom date ranges, Account filter, and the Excluded screen's totals (§3.8).
 * **Milestone 3: Alerts**
-  * Alert detection, the dashboard Alerts strip, Dismiss/Snooze persistence and the 12-month Alerts History view.
+  * Alert detection, the live Alert strip, Accept/Dismiss/Reopen persistence and the Alerts screen (§3.7).
 
 Deferred: money coming in and Refund detection (issue #1); automatic Transfer detection (issue #2).

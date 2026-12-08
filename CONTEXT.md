@@ -41,6 +41,9 @@ A Scotiabank credit card Account.
 One imported Scotiabank PDF: one Account over one statement period. Transactions only exist because a Statement brought them in; removing a Statement removes its transactions.
 _Avoid_: File, PDF, import
 
+**Statement Month**:
+The calendar month a Statement's period ends in. A card Statement for Nov 15 – Dec 14 is the December Statement.
+
 ### Grouping
 
 **Category**:
