@@ -12,6 +12,7 @@ enum Migrations {
     /// is never edited, reordered or removed.
     static let all: [Migration] = [
         .v1AccountsStatementsTransactions,
+        .v2StatementDeduplication,
     ]
 
     static var migrator: DatabaseMigrator {

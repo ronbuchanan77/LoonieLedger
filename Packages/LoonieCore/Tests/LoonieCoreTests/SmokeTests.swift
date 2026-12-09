@@ -16,7 +16,7 @@ struct SmokeTests {
 
         let outcome = try tracker.importStatementPDF(at: url)
 
-        guard case .imported(let result) = outcome else {
+        guard case .added(let result) = outcome else {
             Issue.record("Expected the sample to be imported, got \(outcome)")
             return
         }
@@ -34,6 +34,19 @@ struct SmokeTests {
         ])
         #expect(listed.map(\.amountCents) == [350, 12005, 1230, 4567])
         #expect(listed.first?.date == CalendarDate(year: 2026, month: 2, day: 21))
+    }
+
+    @Test func theSamePDFTwiceIsSkippedAsADuplicate() throws {
+        let url = try #require(Bundle.module.url(
+            forResource: "sample-chequing-statement", withExtension: "pdf", subdirectory: "Resources"
+        ))
+        let tracker = try LoonieTracker.inMemory()
+        try tracker.importStatementPDF(at: url)
+
+        let again = try tracker.importStatementPDF(at: url)
+
+        #expect(again == .skippedAsDuplicate(fileName: "sample-chequing-statement.pdf"))
+        #expect(try tracker.transactions().count == 4)
     }
 
     @Test func aPDFThatIsNotAStatementCannotBeRead() throws {

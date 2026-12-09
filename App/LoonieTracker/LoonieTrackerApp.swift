@@ -10,5 +10,12 @@ struct LoonieTrackerApp: App {
                 .environment(model)
                 .frame(minWidth: 800, minHeight: 500)
         }
+        .commands {
+            CommandGroup(replacing: .importExport) {
+                Button("Import Statements…") { model.isChoosingPDFs = true }
+                    .keyboardShortcut("i", modifiers: .command)
+                    .disabled(model.tracker == nil)
+            }
+        }
     }
 }

@@ -30,7 +30,7 @@ swift test --package-path Packages/LoonieCore --filter SmokeTests
 xcodebuild -project App/LoonieTracker.xcodeproj -scheme LoonieTracker build
 ```
 
-Or open `App/LoonieTracker.xcodeproj` in Xcode and run. Drop a Scotiabank PDF Statement onto the window to import it.
+Or open `App/LoonieTracker.xcodeproj` in Xcode and run. Drop Scotiabank PDF Statements onto the window, or use File › Import Statements (⌘I), to import them; the Statements screen shows which months are loaded.
 
 To regenerate the sample Statement used by the smoke test:
 

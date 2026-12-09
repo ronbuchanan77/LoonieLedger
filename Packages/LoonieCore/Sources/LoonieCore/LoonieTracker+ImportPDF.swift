@@ -1,22 +1,23 @@
 import CryptoKit
 import Foundation
+import GRDB
 import PDFTextExtraction
 import StatementReader
 
-/// What happened to one PDF.
-public enum PDFImportOutcome: Hashable, Sendable {
-    case imported(ImportedStatement)
-    /// Not a readable Scotiabank Statement; the reason is a sentence for the user.
-    case couldNotBeRead(reason: String)
-}
-
 extension LoonieTracker {
     /// Reads a PDF Statement (PDFKit adapter → Statement Reader) and imports it.
+    /// A file imported before is skipped as a duplicate without being read.
     ///
     /// - Throws: only if the file can't be read from disk or the database
     ///   fails; a PDF that isn't a Statement is a `.couldNotBeRead` outcome.
-    public func importStatementPDF(at url: URL) throws -> PDFImportOutcome {
+    @discardableResult
+    public func importStatementPDF(at url: URL) throws -> ImportOutcome {
         let data = try Data(contentsOf: url)
+        let file = StatementFile(name: url.lastPathComponent, contentHash: Self.sha256(data))
+        if try database.read({ try Self.isImported(fileHash: file.contentHash, in: $0) }) {
+            return .skippedAsDuplicate(fileName: file.name)
+        }
+
         let words: [PositionedWord]
         do {
             words = try PDFWordExtractor.words(inPDFData: data)
@@ -31,8 +32,7 @@ extension LoonieTracker {
             return .couldNotBeRead(reason: error.message)
         }
 
-        let file = StatementFile(name: url.lastPathComponent, contentHash: Self.sha256(data))
-        return .imported(try importStatement(statement, from: file))
+        return try importStatement(statement, from: file)
     }
 
     private static func sha256(_ data: Data) -> String {

@@ -14,13 +14,13 @@ struct ImportStatementTests {
     @Test func theResultNamesTheAccountPeriodAndCount() throws {
         let tracker = try LoonieTracker.inMemory()
 
-        let result = try tracker.importStatement(
+        let result = try #require(try tracker.importStatement(
             Build.statement(from: "2026-01-15", to: "2026-02-14", [
                 Build.purchase("2026-01-20", "POS Purchase LOBLAWS #1032", 4567),
                 Build.purchase("2026-02-03", "Bill Payment ROGERS", 12005),
             ]),
             from: Build.file("feb.pdf")
-        )
+        ).added)
 
         #expect(result.account.name == "Basic Bank Account")
         #expect(result.account.kind == .bank)
@@ -29,6 +29,7 @@ struct ImportStatementTests {
         #expect(result.periodEnd == Build.date("2026-02-14"))
         #expect(result.statementMonth == StatementMonth(year: 2026, month: 2))
         #expect(result.transactionsAdded == 2)
+        #expect(result.spendCents == 16572)
     }
 
     @Test func importedTransactionsAreListedNewestFirst() throws {
@@ -61,7 +62,7 @@ struct ImportStatementTests {
             Build.purchase("2026-03-04", "POS Purchase LOBLAWS #1032", 6120),
         ]), from: Build.file("mar.pdf"))
 
-        #expect(february.account == march.account)
+        #expect(february.added?.account == march.added?.account)
         #expect(try tracker.transactions().map(\.amountCents) == [6120, 4567])
     }
 

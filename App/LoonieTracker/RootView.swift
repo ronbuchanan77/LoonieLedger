@@ -1,13 +1,16 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The window: a sidebar of screens beside the selected screen. Dropping PDFs
-/// anywhere on the window imports them.
+/// anywhere on the window imports them, as does the Choose PDFs… panel
+/// (`AppModel.isChoosingPDFs`, also opened by File › Import Statements).
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @State private var screen: AppScreen? = .transactions
     @State private var isDropTargeted = false
 
     var body: some View {
+        @Bindable var model = model
         NavigationSplitView {
             List(AppScreen.allCases, selection: $screen) { screen in
                 Label(screen.title, systemImage: screen.systemImage).tag(screen)
@@ -27,6 +30,10 @@ struct RootView: View {
             Task { await model.importPDFs(pdfs) }
             return true
         } isTargeted: { isDropTargeted = $0 }
+        .fileImporter(isPresented: $model.isChoosingPDFs, allowedContentTypes: [.pdf], allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result else { return }
+            Task { await model.importPDFs(urls) }
+        }
         .overlay {
             if isDropTargeted {
                 RoundedRectangle(cornerRadius: 12)

@@ -12,10 +12,15 @@ final class AppModel {
     let launchError: String?
 
     private(set) var transactions: [TransactionListItem] = []
-    private(set) var isImporting = false
-    /// One line per file from the most recent import.
-    private(set) var importResults: [ImportResultLine] = []
+    private(set) var statements: [StatementListItem] = []
+    private(set) var coverage = StatementCoverage(months: [], accounts: [])
+    /// One entry per file from the current or most recent import.
+    private(set) var importQueue: [ImportItem] = []
     private(set) var loadError: String?
+    /// Set to show the Choose PDFs… panel (from a button or File › Import Statements).
+    var isChoosingPDFs = false
+
+    var isImporting: Bool { importQueue.contains { !$0.isFinished } }
 
     init(tracker: LoonieTracker?, launchError: String? = nil) {
         self.tracker = tracker
@@ -36,49 +41,100 @@ final class AppModel {
         guard let tracker else { return }
         do {
             transactions = try tracker.transactions()
+            statements = try tracker.statements()
+            coverage = try tracker.statementCoverage(months: 12, endingWith: .containing(.now))
             loadError = nil
         } catch {
             loadError = error.localizedDescription
         }
     }
 
-    /// Imports each PDF in turn, off the main thread, then refreshes.
+    /// Imports each PDF in turn, off the main thread, showing each file's
+    /// progress and then its result. Files given while an import is running
+    /// join the end of the queue.
     func importPDFs(_ urls: [URL]) async {
         guard let tracker, !urls.isEmpty else { return }
-        isImporting = true
-        var results: [ImportResultLine] = []
-        for url in urls {
-            let outcome = await Task.detached { try tracker.importStatementPDF(at: url) }.result
-            results.append(ImportResultLine(fileName: url.lastPathComponent, outcome: outcome))
+        let alreadyRunning = isImporting
+        if !alreadyRunning { importQueue = [] }
+        importQueue += urls.map { ImportItem(url: $0) }
+        guard !alreadyRunning else { return }
+
+        while let index = importQueue.firstIndex(where: { if case .waiting = $0.state { true } else { false } }) {
+            let url = importQueue[index].url
+            importQueue[index].state = .reading
+            let outcome = await Task.detached {
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                return try tracker.importStatementPDF(at: url)
+            }.result
+            importQueue[index].state = .finished(outcome)
+            reload()
         }
-        importResults = results
-        isImporting = false
-        reload()
     }
 
-    func dismissImportResults() { importResults = [] }
+    func dismissImportResults() {
+        if !isImporting { importQueue = [] }
+    }
+
+    func removeStatement(_ statement: StatementListItem) {
+        guard let tracker else { return }
+        do {
+            try tracker.removeStatement(id: statement.id)
+            reload()
+        } catch {
+            loadError = "Couldn't remove \(statement.fileName): \(error.localizedDescription)"
+        }
+    }
 }
 
-struct ImportResultLine: Identifiable {
-    let id = UUID()
-    let fileName: String
-    let outcome: Result<PDFImportOutcome, any Error>
-
-    var succeeded: Bool {
-        if case .success(.imported) = outcome { true } else { false }
+/// One file in an import, from waiting through to its result.
+struct ImportItem: Identifiable {
+    enum State {
+        case waiting
+        case reading
+        case finished(Result<ImportOutcome, any Error>)
     }
 
+    let id = UUID()
+    let url: URL
+    var state: State = .waiting
+
+    var fileName: String { url.lastPathComponent }
+
+    var isFinished: Bool {
+        if case .finished = state { true } else { false }
+    }
+
+    enum Kind { case inProgress, added, skipped, failed }
+
+    var kind: Kind {
+        switch state {
+        case .waiting, .reading: .inProgress
+        case .finished(.success(.added)): .added
+        case .finished(.success(.skippedAsDuplicate)): .skipped
+        case .finished: .failed
+        }
+    }
+
+    /// What happened, as a sentence under the file name.
     var message: String {
-        switch outcome {
-        case .success(.imported(let statement)):
+        switch state {
+        case .waiting:
+            return "Waiting…"
+        case .reading:
+            return "Reading pages and checking for duplicates…"
+        case .finished(.success(.added(let statement))):
             let count = statement.transactionsAdded
-            return "\(fileName): \(statement.account.name) ••\(statement.account.lastFour), "
+            return "Added: \(statement.account.name) ••\(statement.account.lastFour), "
                 + "\(statement.periodStart.formatted) – \(statement.periodEnd.formatted), "
-                + "\(count) transaction\(count == 1 ? "" : "s") added"
-        case .success(.couldNotBeRead(let reason)):
-            return "\(fileName) could not be read. \(reason)"
-        case .failure(let error):
-            return "\(fileName) could not be imported: \(error.localizedDescription)"
+                + "\(count) transaction\(count == 1 ? "" : "s"), "
+                + "\(statement.spendCents.formattedAsCAD) Spend"
+        case .finished(.success(.skippedAsDuplicate)):
+            return "Skipped: this Statement was already imported."
+        case .finished(.success(.couldNotBeRead(let reason))):
+            return "Could not be read. \(reason)"
+        case .finished(.failure(let error)):
+            return "Could not be imported: \(error.localizedDescription)"
         }
     }
 }
