@@ -9,20 +9,25 @@ public struct TransactionFilter: Hashable, Sendable {
         case transfers
     }
 
-    /// Matched against the merchant name, bank description, amount and
-    /// Category name, ignoring case and accents. Blank matches everything.
+    /// Matched against the merchant name, bank description, amount,
+    /// Category name and #tags, ignoring case and accents. Blank matches
+    /// everything.
     public var search: String
     public var show: Show
     /// Nil: every Account.
     public var accountID: String?
     /// Nil: every Category.
     public var categoryID: String?
+    /// A Tag name (with or without `#`). Nil: any Tags or none.
+    public var tag: String?
 
-    public init(search: String = "", show: Show = .all, accountID: String? = nil, categoryID: String? = nil) {
+    public init(search: String = "", show: Show = .all, accountID: String? = nil, categoryID: String? = nil,
+                tag: String? = nil) {
         self.search = search
         self.show = show
         self.accountID = accountID
         self.categoryID = categoryID
+        self.tag = tag
     }
 }
 
@@ -38,6 +43,7 @@ extension LoonieTracker {
             }
             if let accountID = filter.accountID, item.accountID != accountID { return false }
             if let categoryID = filter.categoryID, item.category.id != categoryID { return false }
+            if let tag = filter.tag.map(TagName.cleaned), !item.tags.contains(tag) { return false }
             return search.matches(item)
         }
     }
@@ -62,7 +68,8 @@ private struct SearchText {
 
     func matches(_ item: TransactionListItem) -> Bool {
         guard !folded.isEmpty else { return true }
-        if [item.merchantName, item.rawDescription, item.category.name].contains(where: { Self.fold($0).contains(folded) }) {
+        let fields = [item.merchantName, item.rawDescription, item.category.name] + item.tags.map { "#" + $0 }
+        if fields.contains(where: { Self.fold($0).contains(folded) }) {
             return true
         }
         guard let amount else { return false }

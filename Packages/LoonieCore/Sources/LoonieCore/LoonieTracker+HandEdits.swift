@@ -124,7 +124,7 @@ extension LoonieTracker {
 
     // MARK: Helpers
 
-    private static func requireTransactions(_ ids: [String], in db: Database) throws {
+    static func requireTransactions(_ ids: [String], in db: Database) throws {
         for id in ids where try Bool.fetchOne(db, sql: "SELECT 1 FROM transactions WHERE id = ?", arguments: [id]) == nil {
             throw HandEditError.unknownTransaction(id)
         }
