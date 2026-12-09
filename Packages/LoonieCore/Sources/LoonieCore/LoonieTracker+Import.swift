@@ -95,7 +95,7 @@ extension LoonieTracker {
 
             let spend = try Int.fetchOne(
                 db,
-                sql: "SELECT \(ProvisionalSpend.sumSQL()) FROM transactions t WHERE t.statement_id = ?",
+                sql: "SELECT \(Spend.sumSQL()) FROM transactions t WHERE t.statement_id = ?",
                 arguments: [statementID]
             ) ?? 0
             return .added(ImportedStatement(

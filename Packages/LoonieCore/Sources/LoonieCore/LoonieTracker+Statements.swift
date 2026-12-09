@@ -61,7 +61,7 @@ extension LoonieTracker {
                 SELECT s.id, s.period_start, s.period_end, s.statement_month, s.file_name, s.imported_at,
                        a.id AS account_id, a.name AS account_name, a.account_type, a.last_four,
                        COUNT(t.id) AS transaction_count,
-                       \(ProvisionalSpend.sumSQL()) AS spend_cents
+                       \(Spend.sumSQL()) AS spend_cents
                 FROM statements s
                 JOIN accounts a ON a.id = s.account_id
                 LEFT JOIN transactions t ON t.statement_id = s.id

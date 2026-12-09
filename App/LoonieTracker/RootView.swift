@@ -6,13 +6,12 @@ import UniformTypeIdentifiers
 /// (`AppModel.isChoosingPDFs`, also opened by File › Import Statements).
 struct RootView: View {
     @Environment(AppModel.self) private var model
-    @State private var screen: AppScreen? = .transactions
     @State private var isDropTargeted = false
 
     var body: some View {
         @Bindable var model = model
         NavigationSplitView {
-            List(AppScreen.allCases, selection: $screen) { screen in
+            List(AppScreen.allCases, selection: $model.selectedScreen) { screen in
                 Label(screen.title, systemImage: screen.systemImage).tag(screen)
             }
             .navigationSplitViewColumnWidth(min: 160, ideal: 190)
@@ -20,7 +19,7 @@ struct RootView: View {
             if let error = model.launchError {
                 ContentUnavailableView("Can't open LoonieTracker", systemImage: "exclamationmark.triangle", description: Text(error))
             } else {
-                (screen ?? .transactions).view
+                (model.selectedScreen ?? .spend).view
             }
         }
         .safeAreaInset(edge: .bottom) { ImportStatusBar() }
