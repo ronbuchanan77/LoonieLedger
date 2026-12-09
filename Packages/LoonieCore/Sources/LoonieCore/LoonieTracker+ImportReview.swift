@@ -25,6 +25,13 @@ extension LoonieTracker {
         )
     }
 
+    /// What a batch of imports added, one review per Statement in the order
+    /// given (the import order). Statements that added nothing new, or that
+    /// are unknown, are left out, so an empty result means nothing to review.
+    public func importReview(forStatements ids: [String]) throws -> [ImportReview] {
+        try ids.map { try importReview(forStatement: $0) }.filter { !$0.transactions.isEmpty }
+    }
+
     /// The ids of the transactions the Statement `id` added.
     static func transactionIDs(addedByStatement id: String, in db: Database) throws -> Set<String> {
         Set(try String.fetchAll(db, sql: "SELECT id FROM transactions WHERE statement_id = ?", arguments: [id]))

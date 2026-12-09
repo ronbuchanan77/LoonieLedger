@@ -65,11 +65,11 @@ private struct ImportItemRow: View {
 
 /// Under an added Statement: how many of its transactions are Uncategorized,
 /// linking to them (Transactions, filtered to that Statement's
-/// Uncategorized), and Review… to Exclude any before they reach Spend.
+/// Uncategorized), and Review… to reopen its review (which opens by itself
+/// when the import finishes) and Exclude any before they reach Spend.
 private struct ImportReviewLinks: View {
     @Environment(AppModel.self) private var model
     let statement: ImportedStatement
-    @State private var isReviewing = false
 
     var body: some View {
         let uncategorized = model.importReview(forStatement: statement.statementID)?.uncategorizedCount ?? 0
@@ -81,12 +81,11 @@ private struct ImportReviewLinks: View {
                 Text("None Uncategorized").foregroundStyle(.secondary)
             }
             if statement.transactionsAdded > 0 {
-                Button("Review…") { isReviewing = true }
+                Button("Review…") { model.importReviewRequest = ImportReviewRequest(statements: [statement]) }
                     .help("Tick work expenses and other transactions that aren't your own spending, and Exclude them")
             }
         }
         .buttonStyle(.link)
         .font(.callout)
-        .sheet(isPresented: $isReviewing) { ImportReviewSheet(statement: statement) }
     }
 }

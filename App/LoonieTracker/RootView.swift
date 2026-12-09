@@ -23,6 +23,7 @@ struct RootView: View {
             }
         }
         .safeAreaInset(edge: .bottom) { ImportStatusBar() }
+        .sheet(item: $model.importReviewRequest) { ImportReviewSheet(statements: $0.statements) }
         .dropDestination(for: URL.self) { urls, _ in
             let pdfs = urls.filter { $0.pathExtension.lowercased() == "pdf" }
             guard !pdfs.isEmpty else { return false }

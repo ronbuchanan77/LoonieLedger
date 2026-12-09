@@ -85,6 +85,19 @@ final class AppModel {
             importQueue[index].state = .finished(outcome)
             reload()
         }
+        reviewWhatTheImportAdded()
+    }
+
+    /// Once the whole batch has finished (including files that joined it
+    /// while it ran), opens one review of everything it added, grouped by
+    /// Statement. Nothing added, nothing to review.
+    private func reviewWhatTheImportAdded() {
+        let added = importQueue.compactMap { item -> ImportedStatement? in
+            if case .finished(.success(.added(let statement))) = item.state { statement } else { nil }
+        }
+        let ids = Set(((try? tracker?.importReview(forStatements: added.map(\.statementID))) ?? []).map(\.statementID))
+        let toReview = added.filter { ids.contains($0.statementID) }
+        if !toReview.isEmpty { importReviewRequest = ImportReviewRequest(statements: toReview) }
     }
 
     func dismissImportResults() {
@@ -191,6 +204,17 @@ final class AppModel {
     /// (set by the import result's Uncategorized link).
     var pendingTransactionFilter: TransactionFilter?
 
+    /// The review sheet to show: opened when an import finishes, or by an
+    /// added Statement's Review… link.
+    var importReviewRequest: ImportReviewRequest?
+
+    /// What each Statement in `ids` added, in that order, leaving out ones
+    /// that added nothing.
+    func importReviews(forStatements ids: [String]) -> [ImportReview] {
+        _ = transactions
+        return (try? tracker?.importReview(forStatements: ids)) ?? []
+    }
+
     /// What the Statement `id` added, for review after its import.
     func importReview(forStatement id: String) -> ImportReview? {
         _ = transactions
@@ -258,6 +282,12 @@ final class AppModel {
             return false
         }
     }
+}
+
+/// Which added Statements the import review sheet lists.
+struct ImportReviewRequest: Identifiable {
+    let id = UUID()
+    let statements: [ImportedStatement]
 }
 
 /// One file in an import, from waiting through to its result.
