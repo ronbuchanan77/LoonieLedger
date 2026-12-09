@@ -96,6 +96,19 @@ struct RulePreviewTests {
         #expect(preview.changes.isEmpty)
     }
 
+    @Test func anEditSavedAsFutureOnlyChangesNothingAlreadyImported() throws {
+        let rule = try tracker.addRule(.description(contains: "ZORBA", RuleActions(categoryID: dining)))
+        var draft = RuleDraft(rule)
+        draft.actions = RuleActions(categoryID: shopping, addTags: ["greek"])
+        draft.appliesTo = .futureStatementsOnly
+
+        let preview = try tracker.previewRule(draft, replacing: rule.id)
+
+        #expect(preview.matchCount == 5)
+        #expect(preview.changeCount == 0)
+        try expectSaveMatchesPreview(draft, replacing: rule.id) { try tracker.updateRule(id: rule.id, with: draft) }
+    }
+
     @Test func categoriesSetByHandKeepTheirChoice() throws {
         let id = try tracker.transaction("MEZES #7").id
         try tracker.setCategory(shopping, forTransactions: [id])

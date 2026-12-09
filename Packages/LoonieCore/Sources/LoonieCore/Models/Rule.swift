@@ -22,6 +22,10 @@ public struct Rule: Identifiable, Hashable, Sendable {
     /// Nil: every Statement. Otherwise only Statements whose import sequence
     /// is at least this, i.e. imported after the Rule was saved.
     var appliesFromStatementImport: Int?
+    /// What the Rule was before edits saved as "future Statements only",
+    /// oldest first. Each still sorts the Statements imported while it was
+    /// the Rule, so those edits leave history alone.
+    var earlierVersions: [RuleVersion] = []
 
     public var appliesTo: RuleScope {
         appliesFromStatementImport == nil ? .allStatements : .futureStatementsOnly
@@ -29,6 +33,39 @@ public struct Rule: Identifiable, Hashable, Sendable {
 
     /// Who this Rule is, for explaining a result.
     public var reference: RuleReference { RuleReference(id: id, name: name) }
+}
+
+/// A Rule as it was before an edit saved as "future Statements only". It
+/// sorts the Statements imported from `appliesFromStatementImport` (nil: from
+/// the start) up to, not including, `appliesUntilStatementImport`. Whether it
+/// is on, and its name, follow the Rule.
+struct RuleVersion: Hashable, Sendable {
+    var match: RuleMatch
+    var conditions: [RuleCondition]
+    var actions: RuleActions
+    var stopsProcessing: Bool
+    var appliesFromStatementImport: Int?
+    var appliesUntilStatementImport: Int
+
+    /// What `rule` is now, kept for the Statements imported before `cutoff`.
+    init(keeping rule: Rule, until cutoff: Int) {
+        match = rule.match
+        conditions = rule.conditions
+        actions = rule.actions
+        stopsProcessing = rule.stopsProcessing
+        appliesFromStatementImport = rule.appliesFromStatementImport
+        appliesUntilStatementImport = cutoff
+    }
+
+    init(match: RuleMatch, conditions: [RuleCondition], actions: RuleActions, stopsProcessing: Bool,
+         appliesFromStatementImport: Int?, appliesUntilStatementImport: Int) {
+        self.match = match
+        self.conditions = conditions
+        self.actions = actions
+        self.stopsProcessing = stopsProcessing
+        self.appliesFromStatementImport = appliesFromStatementImport
+        self.appliesUntilStatementImport = appliesUntilStatementImport
+    }
 }
 
 /// A new Rule, before it is saved.

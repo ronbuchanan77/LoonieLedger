@@ -70,36 +70,90 @@ struct RuleEditingTests {
 
     // MARK: Future Statements only
 
-    @Test func switchingARuleToFutureStatementsOnlyTakesItOffHistory() throws {
-        let rule = try tracker.addRule(.description(contains: "ZORBA", RuleActions(categoryID: dining)))
+    /// Imports one purchase in its own Statement, after everything imported so far.
+    private func importLater(_ description: String, month: Int) throws {
+        let mm = String(format: "%02d", month)
+        try tracker.importStatement(Build.statement(from: "2026-\(mm)-01", to: "2026-\(mm)-28", [
+            Build.purchase("2026-\(mm)-02", description, 2500),
+        ]), from: Build.file("\(description).pdf"))
+    }
+
+    @Test func savingAnEditAsFutureStatementsOnlyLeavesHistoryAsItWas() throws {
+        let rule = try tracker.addRule(.description(contains: "ZORBA", RuleActions(categoryID: dining, addTags: ["greek"])))
         try tracker.importPurchases(["ZORBA TAVERNA"], file: "feb.pdf")
 
         var draft = RuleDraft(rule)
+        draft.actions = RuleActions(categoryID: shopping)
         draft.appliesTo = .futureStatementsOnly
         let updated = try tracker.updateRule(id: rule.id, with: draft)
-        try tracker.importStatement(Build.statement(from: "2026-03-01", to: "2026-03-31", [
-            Build.purchase("2026-03-02", "ZORBA GRILL", 2500),
-        ]), from: Build.file("mar.pdf"))
+        try importLater("ZORBA GRILL", month: 3)
 
         #expect(updated.appliesTo == .futureStatementsOnly)
-        #expect(try tracker.transaction("ZORBA TAVERNA").category.id == Category.uncategorizedID)
-        #expect(try tracker.transaction("ZORBA GRILL").category.id == dining)
+        let old = try tracker.transaction("ZORBA TAVERNA")
+        #expect(old.category.id == dining, "Already imported: sorted as before the edit")
+        #expect(old.tags == ["greek"])
+        #expect(old.categorySource == .rule(updated.reference))
+        let new = try tracker.transaction("ZORBA GRILL")
+        #expect(new.category.id == shopping)
+        #expect(new.tags.isEmpty)
     }
 
-    @Test func editingAFutureOnlyRuleKeepsWhereItStarted() throws {
+    @Test func editingAFutureOnlyRuleLeavesWhatItAlreadySortedAlone() throws {
         try tracker.importPurchases(["ZORBA OLD"], file: "jan.pdf")
         var draft = RuleDraft.description(contains: "ZORBA", RuleActions(categoryID: dining))
         draft.appliesTo = .futureStatementsOnly
         let rule = try tracker.addRule(draft)
-        try tracker.importStatement(Build.statement(from: "2026-03-01", to: "2026-03-31", [
-            Build.purchase("2026-03-02", "ZORBA NEW", 2500),
-        ]), from: Build.file("mar.pdf"))
+        try importLater("ZORBA NEW", month: 3)
 
         draft.actions = RuleActions(categoryID: shopping)
         try tracker.updateRule(id: rule.id, with: draft)
+        try importLater("ZORBA LATER", month: 4)
 
         #expect(try tracker.transaction("ZORBA OLD").category.id == Category.uncategorizedID)
-        #expect(try tracker.transaction("ZORBA NEW").category.id == shopping)
+        #expect(try tracker.transaction("ZORBA NEW").category.id == dining)
+        #expect(try tracker.transaction("ZORBA LATER").category.id == shopping)
+    }
+
+    @Test func historyStaysAsItWasWhenTheRulesRunAgain() throws {
+        let rule = try tracker.addRule(.description(contains: "ZORBA", RuleActions(categoryID: dining)))
+        try tracker.importPurchases(["ZORBA TAVERNA"], file: "feb.pdf")
+        var draft = RuleDraft(rule)
+        draft.actions = RuleActions(categoryID: shopping)
+        draft.appliesTo = .futureStatementsOnly
+        try tracker.updateRule(id: rule.id, with: draft)
+
+        try tracker.addRule(.description(contains: "NOTHING HERE", RuleActions(categoryID: shopping)))
+        draft.name = "Renamed"
+        try tracker.updateRule(id: rule.id, with: draft)
+
+        #expect(try tracker.transaction("ZORBA TAVERNA").category.id == dining)
+    }
+
+    @Test func switchingOffAFutureOnlyRuleTakesItOffHistoryToo() throws {
+        let rule = try tracker.addRule(.description(contains: "ZORBA", RuleActions(categoryID: dining)))
+        try tracker.importPurchases(["ZORBA TAVERNA"], file: "feb.pdf")
+        var draft = RuleDraft(rule)
+        draft.appliesTo = .futureStatementsOnly
+        try tracker.updateRule(id: rule.id, with: draft)
+
+        draft.isEnabled = false
+        try tracker.updateRule(id: rule.id, with: draft)
+
+        #expect(try tracker.transaction("ZORBA TAVERNA").category.id == Category.uncategorizedID)
+    }
+
+    @Test func switchingAnEditedRuleBackToAllStatementsSortsHistoryTheNewWay() throws {
+        let rule = try tracker.addRule(.description(contains: "ZORBA", RuleActions(categoryID: dining)))
+        try tracker.importPurchases(["ZORBA TAVERNA"], file: "feb.pdf")
+        var draft = RuleDraft(rule)
+        draft.actions = RuleActions(categoryID: shopping)
+        draft.appliesTo = .futureStatementsOnly
+        try tracker.updateRule(id: rule.id, with: draft)
+
+        draft.appliesTo = .allStatements
+        try tracker.updateRule(id: rule.id, with: draft)
+
+        #expect(try tracker.transaction("ZORBA TAVERNA").category.id == shopping)
     }
 
     @Test func switchingAFutureOnlyRuleToAllStatementsSortsHistory() throws {

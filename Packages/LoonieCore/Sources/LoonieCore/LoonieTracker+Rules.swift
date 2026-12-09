@@ -152,7 +152,8 @@ extension LoonieTracker {
                 isEnabled: row["is_enabled"],
                 isStarter: row["is_starter"],
                 starterKey: row["starter_key"],
-                appliesFromStatementImport: row["applies_from_statement_import"]
+                appliesFromStatementImport: row["applies_from_statement_import"],
+                earlierVersions: try RuleVersionsJSON.decode(row["earlier_versions_json"])
             )
         }
     }

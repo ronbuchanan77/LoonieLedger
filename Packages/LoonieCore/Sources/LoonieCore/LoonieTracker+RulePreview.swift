@@ -98,6 +98,7 @@ extension LoonieTracker {
         var probe = draftRule
         probe.isEnabled = true
         probe.appliesFromStatementImport = nil
+        probe.earlierVersions = []
         let alone = RulesEngine(rules: [probe])
         let ranked = RulesEngine(rules: proposed.map { $0.id == probe.id ? probe : $0 })
 

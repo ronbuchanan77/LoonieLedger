@@ -60,6 +60,7 @@ struct OutcomeExclusion: Hashable, Sendable {
 ///
 /// ```
 /// for rule in rules (top to bottom):
+///   (a Rule edited as "future Statements only" runs as its version from when the Statement was imported)
 ///   skip if rule is off, or "future Statements only" and the Statement was imported before it
 ///   skip unless conditions match (all / any)
 ///   record rule as matched
@@ -72,9 +73,20 @@ struct OutcomeExclusion: Hashable, Sendable {
 struct RulesEngine {
     private let rules: [PreparedRule]
 
-    /// `rules` in list order, top first.
+    /// `rules` in list order, top first. A Rule's earlier versions run in its
+    /// place, each only for the Statements imported while it was the Rule.
     init(rules: [Rule]) {
-        self.rules = rules.map(PreparedRule.init)
+        self.rules = rules.flatMap { rule in
+            rule.earlierVersions.map { version in
+                var old = rule
+                old.match = version.match
+                old.conditions = version.conditions
+                old.actions = version.actions
+                old.stopsProcessing = version.stopsProcessing
+                old.appliesFromStatementImport = version.appliesFromStatementImport
+                return PreparedRule(old, until: version.appliesUntilStatementImport)
+            } + [PreparedRule(rule, until: nil)]
+        }
     }
 
     func outcome(for subject: RuleSubject, handEdits: HandEdits = .none) -> RulesOutcome {
@@ -120,10 +132,13 @@ struct RulesEngine {
 /// A Rule with its patterns compiled once per run rather than per transaction.
 private struct PreparedRule {
     let rule: Rule
+    /// Statements imported from this one on are left to a later version.
+    private let until: Int?
     private let patterns: [String: NSRegularExpression]
 
-    init(_ rule: Rule) {
+    init(_ rule: Rule, until: Int?) {
         self.rule = rule
+        self.until = until
         var patterns: [String: NSRegularExpression] = [:]
         for condition in rule.conditions {
             switch condition {
@@ -139,6 +154,7 @@ private struct PreparedRule {
     func applies(to subject: RuleSubject) -> Bool {
         guard rule.isEnabled else { return false }
         if let from = rule.appliesFromStatementImport, subject.statementImportSequence < from { return false }
+        if let until, subject.statementImportSequence >= until { return false }
         guard !rule.conditions.isEmpty else { return false }
         switch rule.match {
         case .all: return rule.conditions.allSatisfy { matches($0, subject) }

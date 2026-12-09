@@ -167,7 +167,19 @@ extension LoonieTracker {
             rule.actions = draft.actions
             rule.stopsProcessing = draft.stopsProcessing
             rule.isEnabled = draft.isEnabled
-            rule.appliesFromStatementImport = try appliesFromStatementImport(for: draft.appliesTo, keeping: old, in: db)
+            switch draft.appliesTo {
+            case .allStatements:
+                rule.appliesFromStatementImport = nil
+                rule.earlierVersions = []
+            case .futureStatementsOnly:
+                // The Statements already imported keep being sorted by the
+                // Rule as it was; the edit starts with the next Statement.
+                let next = try nextStatementImport(in: db)
+                if old.appliesFromStatementImport != next {
+                    rule.earlierVersions.append(RuleVersion(keeping: old, until: next))
+                }
+                rule.appliesFromStatementImport = next
+            }
             rules[index] = rule
             return (rules, rule)
         }
@@ -175,7 +187,7 @@ extension LoonieTracker {
             id: UUID().uuidString, name: draft.name, match: draft.match, conditions: draft.conditions,
             actions: draft.actions, stopsProcessing: draft.stopsProcessing, isEnabled: draft.isEnabled,
             isStarter: false, starterKey: nil,
-            appliesFromStatementImport: try appliesFromStatementImport(for: draft.appliesTo, keeping: nil, in: db)
+            appliesFromStatementImport: draft.appliesTo == .futureStatementsOnly ? try nextStatementImport(in: db) : nil
         )
         rules.insert(rule, at: 0)
         return (rules, rule)
@@ -194,14 +206,15 @@ extension LoonieTracker {
                 sql: """
                     INSERT INTO rules (id, name, priority, is_enabled, stop_processing, match_mode, conditions_json,
                         target_category_id, override_merchant_name, add_tags_json, exclusion_reason,
-                        applies_from_statement_import)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        applies_from_statement_import, earlier_versions_json)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                 arguments: [
                     rule.id, rule.name, top - 1, rule.isEnabled, rule.stopsProcessing, rule.match.rawValue,
                     RuleConditionsJSON.encode(rule.conditions), rule.actions.categoryID,
                     rule.actions.renameMerchantTo, RuleConditionsJSON.encodeTags(rule.actions.addTags),
                     rule.actions.exclude?.rawValue, rule.appliesFromStatementImport,
+                    RuleVersionsJSON.encode(rule.earlierVersions),
                 ]
             )
         } else {
@@ -209,27 +222,24 @@ extension LoonieTracker {
                 sql: """
                     UPDATE rules SET name = ?, is_enabled = ?, stop_processing = ?, match_mode = ?, conditions_json = ?,
                         target_category_id = ?, override_merchant_name = ?, add_tags_json = ?, exclusion_reason = ?,
-                        applies_from_statement_import = ?
+                        applies_from_statement_import = ?, earlier_versions_json = ?
                     WHERE id = ?
                     """,
                 arguments: [
                     rule.name, rule.isEnabled, rule.stopsProcessing, rule.match.rawValue,
                     RuleConditionsJSON.encode(rule.conditions), rule.actions.categoryID, rule.actions.renameMerchantTo,
                     RuleConditionsJSON.encodeTags(rule.actions.addTags), rule.actions.exclude?.rawValue,
-                    rule.appliesFromStatementImport, id,
+                    rule.appliesFromStatementImport, RuleVersionsJSON.encode(rule.earlierVersions), id,
                 ]
             )
         }
         return rule
     }
 
-    /// Where a Rule saved now starts: nil for every Statement; for "future
-    /// Statements only", the next Statement imported. A Rule that was already
-    /// future-only keeps where it started.
-    static func appliesFromStatementImport(for scope: RuleScope, keeping old: Rule?, in db: Database) throws -> Int? {
-        guard scope == .futureStatementsOnly else { return nil }
-        if let kept = old?.appliesFromStatementImport { return kept }
-        return (try Int.fetchOne(db, sql: "SELECT MAX(sequence) FROM statement_import_sequence") ?? 0) + 1
+    /// The import sequence the next Statement imported will get: where a
+    /// change saved as "future Statements only" starts.
+    static func nextStatementImport(in db: Database) throws -> Int {
+        (try Int.fetchOne(db, sql: "SELECT MAX(sequence) FROM statement_import_sequence") ?? 0) + 1
     }
 
     private static func storeOrder(_ ids: [String], in db: Database) throws {
