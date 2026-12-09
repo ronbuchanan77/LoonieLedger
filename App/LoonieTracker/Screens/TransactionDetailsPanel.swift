@@ -1,11 +1,12 @@
 import LoonieCore
 import SwiftUI
 
-/// One transaction in full: the bank description, its Category and why, the
-/// Rules that matched in order, and the merchant name and note to edit.
+/// One transaction in full: the bank description, its Category and why, its
+/// Tags, the Rules that matched in order, and the merchant name and note to
+/// edit.
 ///
-/// Exclude or Put back has its own section. Tags (#15) and Create a Rule
-/// from this… (#17) get their own sections here when those land.
+/// Tags and Exclude or Put back have their own sections. Create a Rule
+/// from this… (#17) gets its own section here when it lands.
 struct TransactionDetailsPanel: View {
     @Environment(AppModel.self) private var model
     let transaction: TransactionListItem
@@ -56,6 +57,9 @@ struct TransactionDetailsPanel: View {
                 }
             }
 
+            Section("Tags") {
+                TagEditor(transaction: transaction)
+            }
             Section("Spend") {
                 if let exclusion = transaction.exclusion {
                     ExclusionLabel(exclusion: exclusion)

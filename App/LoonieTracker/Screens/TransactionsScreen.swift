@@ -20,6 +20,7 @@ struct TransactionsScreen: View {
                     description: Text("Drop a Scotiabank PDF Statement onto this window to import it.")
                 )
             } else {
+                TagsSummary(selectedTag: $filter.tag)
                 filterBar
                 if selection.count > 1 { bulkBar }
                 Divider()
@@ -36,7 +37,7 @@ struct TransactionsScreen: View {
             // Never act on rows the filters now hide.
             selection.formIntersection(model.transactions(matching: filter).map(\.id))
         }
-        .searchable(text: $filter.search, prompt: "Merchant, description, Category or amount")
+        .searchable(text: $filter.search, prompt: "Merchant, description, Category, #tag or amount")
         .inspector(isPresented: $isShowingDetails) {
             Group {
                 if selection.count == 1, let id = selection.first,
@@ -49,7 +50,7 @@ struct TransactionsScreen: View {
                         systemImage: "sidebar.right",
                         description: Text(selection.isEmpty
                             ? "Select a transaction to see why it has its Category."
-                            : "Use Set Category or Exclude above to change them all.")
+                            : "Use Set Category, Add a Tag or Exclude above to change them all.")
                     )
                 }
             }
@@ -120,6 +121,7 @@ struct TransactionsScreen: View {
                 }
             }
             .fixedSize()
+            AddTagMenu(ids: Array(selection))
             ExcludeButton(ids: Array(selection))
             if model.transactions.contains(where: { selection.contains($0.id) && $0.exclusion != nil }) {
                 Button("Put back") { model.putBack(Array(selection)) }
@@ -156,6 +158,13 @@ struct TransactionsScreen: View {
                 RowCategoryPicker(transaction: item)
             }
             .width(min: 140, ideal: 170)
+            TableColumn("Tags") { item in
+                Text(item.tags.map { "#\($0)" }.joined(separator: " "))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+            .width(min: 60, ideal: 110)
             TableColumn("Account") { Text("\($0.accountName) ••\($0.accountLastFour)") }
                 .width(min: 120, ideal: 180)
             TableColumn("Amount") { item in

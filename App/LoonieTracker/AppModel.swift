@@ -147,6 +147,37 @@ final class AppModel {
         return (try? tracker?.excludedTransactions()) ?? []
     }
 
+    // MARK: Tags
+
+    /// Every Tag with its Spend and count, largest Spend first.
+    func tagSummaries() -> [TagSummary] {
+        _ = transactions
+        return (try? tracker?.tagSummaries()) ?? []
+    }
+
+    /// Adds a Tag by hand to every transaction in `ids`.
+    func addTag(_ name: String, to ids: [String]) {
+        edit("Couldn't add the Tag") { try $0.addTag(name, toTransactions: ids) }
+    }
+
+    func removeTag(_ name: String, from id: String) {
+        edit("Couldn't remove the Tag") { try $0.removeTag(name, fromTransaction: id) }
+    }
+
+    /// Renames a Tag on every transaction and in every Rule. Returns its new
+    /// name, or nil if it couldn't be renamed.
+    @discardableResult
+    func renameTag(_ name: String, to newName: String) -> String? {
+        var renamed: String?
+        edit("Couldn't rename the Tag") { renamed = try $0.renameTag(name, to: newName) }
+        return renamed
+    }
+
+    /// Removes a Tag from every transaction (and from the Rules that add it).
+    func deleteTag(_ name: String) {
+        edit("Couldn't remove the Tag") { try $0.deleteTag(name) }
+    }
+
     private func edit(_ failure: String, _ change: (LoonieTracker) throws -> Void) {
         guard let tracker else { return }
         do {
