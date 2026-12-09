@@ -13,6 +13,8 @@ enum Migrations {
     static let all: [Migration] = [
         .v1AccountsStatementsTransactions,
         .v2StatementDeduplication,
+        .v3CategoriesRulesTags,
+        .v4StarterRules,
     ]
 
     static var migrator: DatabaseMigrator {

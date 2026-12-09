@@ -17,7 +17,16 @@ struct TransactionsScreen: View {
                 Table(model.transactions) {
                     TableColumn("Date") { Text($0.date.formatted).monospacedDigit() }
                         .width(min: 90, ideal: 100, max: 120)
-                    TableColumn("Bank description", value: \.rawDescription)
+                    TableColumn("Merchant") { item in
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(item.merchantName)
+                            Text(item.rawDescription)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    TableColumn("Category") { CategoryLabel(category: $0.category, source: $0.categorySource) }
+                        .width(min: 110, ideal: 150)
                     TableColumn("Account") { Text("\($0.accountName) ••\($0.accountLastFour)") }
                         .width(min: 120, ideal: 180)
                     TableColumn("Amount") { item in

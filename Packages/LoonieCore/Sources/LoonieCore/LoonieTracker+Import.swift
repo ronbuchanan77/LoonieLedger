@@ -91,6 +91,8 @@ extension LoonieTracker {
                 added += 1
             }
 
+            try Self.sortImportedStatement(statementID, in: db)
+
             let spend = try Int.fetchOne(
                 db,
                 sql: "SELECT \(ProvisionalSpend.sumSQL()) FROM transactions t WHERE t.statement_id = ?",
