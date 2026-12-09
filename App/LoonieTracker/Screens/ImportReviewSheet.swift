@@ -1,38 +1,48 @@
 import LoonieCore
 import SwiftUI
 
-/// Right after an import: the transactions one Statement added. Tick the
-/// ones that aren't your own spending and Exclude them together with one
-/// reason and note. Ones already Excluded (by a Rule) show it, with the Rule
-/// named, and can't be ticked.
+/// Right after an import: the transactions it added, grouped by Statement
+/// (one group per added Statement in a multi-file import). Tick the ones
+/// that aren't your own spending and Exclude them together with one reason
+/// and note. Ones already Excluded (by a Rule) show it, with the Rule named,
+/// and can't be ticked.
 struct ImportReviewSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    let statement: ImportedStatement
+    let statements: [ImportedStatement]
 
     @State private var ticked: Set<String> = []
     @State private var isAskingWhy = false
 
     var body: some View {
-        let review = model.importReview(forStatement: statement.statementID)
-        let listed = review?.transactions ?? []
+        let reviews = model.importReviews(forStatements: statements.map(\.statementID))
+        let count = reviews.reduce(0) { $0 + $1.transactions.count }
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Review \(statement.account.name) ••\(statement.account.lastFour)").font(.title3.bold())
-                Text("\(statement.periodStart.formatted) – \(statement.periodEnd.formatted) · "
-                     + "\(listed.count) new transaction\(listed.count == 1 ? "" : "s"). "
+                Text(title).font(.title3.bold())
+                Text(subtitle(count: count, groups: reviews.count)
                      + "Tick any that aren't your own spending, such as work expenses, and Exclude them.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(16)
             Divider()
-            if listed.isEmpty {
+            if count == 0 {
                 ContentUnavailableView("Nothing new", systemImage: "checkmark.circle",
                                        description: Text("This import added no transactions."))
-            } else {
-                List(listed) { transaction in
+            } else if reviews.count == 1, let review = reviews.first {
+                List(review.transactions) { transaction in
                     TickableTransactionRow(transaction: transaction, isTicked: tickBinding(transaction))
+                }
+            } else {
+                List {
+                    ForEach(reviews, id: \.statementID) { review in
+                        Section(header(for: review)) {
+                            ForEach(review.transactions) { transaction in
+                                TickableTransactionRow(transaction: transaction, isTicked: tickBinding(transaction))
+                            }
+                        }
+                    }
                 }
             }
             Divider()
@@ -59,6 +69,28 @@ struct ImportReviewSheet: View {
             .padding(12)
         }
         .frame(minWidth: 560, idealWidth: 640, minHeight: 420, idealHeight: 520)
+    }
+
+    private var title: String {
+        if statements.count == 1, let statement = statements.first {
+            "Review \(statement.account.name) ••\(statement.account.lastFour)"
+        } else {
+            "Review \(statements.count) Statements"
+        }
+    }
+
+    private func subtitle(count: Int, groups: Int) -> String {
+        let transactions = "\(count) new transaction\(count == 1 ? "" : "s")"
+        if statements.count == 1, let statement = statements.first {
+            return "\(statement.periodStart.formatted) – \(statement.periodEnd.formatted) · \(transactions). "
+        }
+        return "\(transactions) from \(groups) Statement\(groups == 1 ? "" : "s"). "
+    }
+
+    private func header(for review: ImportReview) -> String {
+        guard let statement = statements.first(where: { $0.statementID == review.statementID }) else { return "" }
+        return "\(statement.account.name) ••\(statement.account.lastFour) · "
+            + "\(statement.periodStart.formatted) – \(statement.periodEnd.formatted)"
     }
 
     private func tickBinding(_ transaction: TransactionListItem) -> Binding<Bool> {

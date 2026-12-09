@@ -98,4 +98,40 @@ struct ImportReviewTests {
         ])
         #expect(try tracker.spendByCategory(in: Self.february).totalCents == 1002)
     }
+
+    // MARK: Reviewing a whole batch of imports
+
+    @Test func aBatchReviewGroupsTheAddedTransactionsByStatementInImportOrder() throws {
+        let march = try #require(try tracker.importStatement(Build.statement(from: "2026-03-01", to: "2026-03-31", [
+            Build.purchase("2026-03-02", "ZORBA TAVERNA", 1000),
+        ]), from: Build.file("mar.pdf")).added)
+        let february = try #require(try tracker.importStatement(Build.statement(from: "2026-02-01", to: "2026-02-28", [
+            Build.purchase("2026-02-03", "PLAKA CAFE", 1999),
+            Build.purchase("2026-02-20", "MYSTERY SHOP", 500),
+        ]), from: Build.file("feb.pdf")).added)
+
+        let reviews = try tracker.importReview(forStatements: [march.statementID, february.statementID])
+
+        #expect(reviews.map(\.statementID) == [march.statementID, february.statementID])
+        #expect(reviews.map { $0.transactions.map(\.rawDescription) } == [["ZORBA TAVERNA"], ["MYSTERY SHOP", "PLAKA CAFE"]])
+        #expect(reviews.map(\.uncategorizedCount) == [1, 2])
+    }
+
+    @Test func aBatchReviewLeavesOutStatementsThatAddedNothingNew() throws {
+        let first = try #require(try tracker.importStatement(Build.statement(from: "2026-02-01", to: "2026-02-28", [
+            Build.purchase("2026-02-03", "ZORBA TAVERNA", 4567),
+        ]), from: Build.file("feb.pdf")).added)
+        let allOverlap = try #require(try tracker.importStatement(Build.statement(from: "2026-02-01", to: "2026-02-14", [
+            Build.purchase("2026-02-03", "ZORBA TAVERNA", 4567),
+        ]), from: Build.file("feb-first-half.pdf")).added)
+
+        let reviews = try tracker.importReview(forStatements: [first.statementID, allOverlap.statementID, "nope"])
+
+        #expect(reviews.map(\.statementID) == [first.statementID])
+    }
+
+    @Test func aBatchThatAddedNothingHasNothingToReview() throws {
+        #expect(try tracker.importReview(forStatements: []).isEmpty)
+        #expect(try tracker.importReview(forStatements: ["nope"]).isEmpty)
+    }
 }
