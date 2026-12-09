@@ -27,13 +27,10 @@ struct StatementText {
         lines.contains { $0.text.lowercased().contains("scotiabank") }
     }
 
-    /// The first statement period printed as "<date> to <date>" with full dates.
+    /// The first statement period printed as "<date> to <date>"; see
+    /// `DateText.period(in:)`.
     var statementPeriod: (start: CalendarDate, end: CalendarDate)? {
-        for line in lines {
-            let dates = DateText.fullDates(in: line.text)
-            if dates.count >= 2, dates[0] <= dates[1] { return (dates[0], dates[1]) }
-        }
-        return nil
+        lines.lazy.compactMap { DateText.period(in: $0.text) }.first
     }
 
     private static func midY(of words: [PositionedWord]) -> Double {
@@ -57,6 +54,8 @@ struct TextLine {
 
     var text: String { words.map(\.text).joined(separator: " ") }
     var midY: Double { words.map(\.box.midY).reduce(0, +) / Double(words.count) }
+    /// The tallest word's height.
+    var height: Double { words.map(\.box.height).max() ?? 0 }
 }
 
 extension String {

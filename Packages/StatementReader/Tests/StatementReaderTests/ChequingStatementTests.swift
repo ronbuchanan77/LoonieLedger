@@ -92,6 +92,12 @@ struct CouldNotBeReadTests {
         #expect(throws: CouldNotBeRead.noText) { try reader.read([]) }
     }
 
+    @Test func aPDFWhoseTextIsOnlyWhitespaceCannotBeRead() {
+        let blank = PositionedWord(text: " ", page: 1, box: WordBox(x: 40, y: 40, width: 5, height: 10))
+
+        #expect(throws: CouldNotBeRead.noText) { try reader.read([blank]) }
+    }
+
     @Test func aStatementFromAnotherBankCannotBeRead() {
         var fixture = ChequingFixture(rows: [
             .init(date: "Feb 3", description: "POS Purchase LOBLAWS", withdrawn: "45.67", balance: "1,454.33"),

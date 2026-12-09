@@ -9,6 +9,7 @@ A local, offline Mac app that reads Scotiabank PDF Statements and shows where yo
 | `Packages/StatementReader` | Pure Swift. Positioned words → a read Statement (`ReadStatement`) or a `CouldNotBeRead` reason. Each Statement layout lives in its own folder under `Sources/StatementReader/Layouts/`. |
 | `Packages/PDFTextExtraction` | Thin PDFKit adapter: a PDF → `PositionedWord`s per page. Knows nothing about Scotiabank. |
 | `Packages/LoonieCore` | The `LoonieTracker` facade over a GRDB SQLite database. Features live in `LoonieTracker+<Feature>.swift` files; each migration is its own file under `Database/Migrations/`, appended to `Migrations.all`. |
+| `Packages/FixtureRecorder` | Dev only, not in the app. `record-fixture` turns a Statement PDF into anonymised positioned-word JSON for the Reader's tests. |
 | `App/` | The macOS 14+ SwiftUI app. Screens only call the Core. New files in `App/LoonieTracker/` are picked up automatically (synchronized folder), so the Xcode project rarely needs editing. |
 | `scripts/` | `test.sh` runs every package's tests; `make-sample-statement.swift` regenerates the smoke-test PDF. |
 
@@ -37,3 +38,13 @@ To regenerate the sample Statement used by the smoke test:
 ```sh
 swift scripts/make-sample-statement.swift
 ```
+
+## Recording a Reader fixture from a real Statement
+
+```sh
+swift run --package-path Packages/FixtureRecorder record-fixture statement.pdf \
+    --redact "JANE Q DOE" --redact "123 MAPLE ST" \
+    > Packages/StatementReader/Tests/StatementReaderTests/Recorded/<name>.json
+```
+
+Word positions are kept. Every word of each `--redact` phrase (names, address lines) becomes Xs, and every digit becomes 0 except in amounts, day numbers and years, so account, card and reference numbers are gone. Read the JSON before committing it, then load it in a test with `RecordedFixture.words("<name>")`.
