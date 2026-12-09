@@ -86,11 +86,29 @@ extension Exclusion {
 }
 
 extension ExcludedBy {
-    /// "By you" or `By Rule "…"`.
+    /// "By you", `By Rule "…"` or "With its purchase".
     var summary: String {
         switch self {
         case .hand: "By you"
         case .rule(let rule): "By Rule \"\(rule.name)\""
+        case .purchase: "With its purchase"
+        }
+    }
+}
+
+/// "Put back" for one Excluded transaction. A Refund Excluded with its
+/// purchase can only be put back with the purchase, so it says so.
+struct PutBackButton: View {
+    @Environment(AppModel.self) private var model
+    let transactionID: String
+    let exclusion: Exclusion
+
+    var body: some View {
+        if case .purchase = exclusion.by {
+            Button("Put back with its purchase") { model.putBack([transactionID]) }
+                .help("Puts the purchase back into Spend too, so the Refund lowers it")
+        } else {
+            Button("Put back") { model.putBack([transactionID]) }
         }
     }
 }

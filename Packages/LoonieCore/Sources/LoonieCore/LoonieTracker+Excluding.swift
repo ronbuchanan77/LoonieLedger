@@ -55,10 +55,18 @@ extension LoonieTracker {
     /// Puts every transaction in `ids` back into Spend, whoever Excluded it.
     /// It is kept in Spend by hand, so a Rule's Exclude doesn't take it out
     /// again when Rules re-run; Excluding it by hand later still works.
+    /// A matched Refund of an Excluded purchase can't count against that
+    /// purchase (story 36), so putting it back puts its purchase back too.
     /// All or nothing.
     public func putBack(transactions ids: [String]) throws {
         try database.write { db in
             try Self.requireTransactions(ids, in: db)
+            let purchases = try String.fetchAll(db, sql: """
+                SELECT DISTINCT r.refund_of_transaction_id FROM transactions r
+                JOIN transactions p ON p.id = r.refund_of_transaction_id
+                WHERE r.id IN (\(databaseQuestionMarks(count: ids.count))) AND p.is_excluded = 1
+                """, arguments: StatementArguments(ids))
+            let ids = ids + purchases.filter { !ids.contains($0) }
             try Self.updateTransactions(
                 ids,
                 set: "manual_exclusion_reason = NULL, manual_exclusion_note = NULL, is_manually_put_back = 1",

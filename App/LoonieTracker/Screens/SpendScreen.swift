@@ -499,8 +499,8 @@ private struct TransactionRow: View {
                     .fontWeight(.semibold)
                     .monospacedDigit()
                     .crossedOut(transaction.exclusion != nil)
-                if transaction.exclusion != nil {
-                    Button("Put back") { model.putBack([transaction.id]) }.buttonStyle(.link)
+                if let exclusion = transaction.exclusion {
+                    PutBackButton(transactionID: transaction.id, exclusion: exclusion).buttonStyle(.link)
                 } else {
                     ExcludeButton(ids: [transaction.id]).buttonStyle(.link)
                 }

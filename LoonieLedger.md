@@ -50,7 +50,7 @@ Support drag-and-drop or file-picker import of single or multiple Scotiabank PDF
   * **No match** (purchase not loaded, merchant name differs): the Refund lowers Spend in the month it lands, in the Category Rules give it, marked **Unmatched Refund** and listed with the to-dos beside Uncategorized so the user can match it.
   * **User control:** **Change match** and **Not a refund for this** on either transaction; the user's choice is a manual override and survives Rule re-runs.
   * **Traceability:** the purchase shows "Refunded $200 on Apr 3"; an import result says when a Refund changed an earlier month ("1 Refund matched to a March purchase: Shopping, March −$200").
-  * **Excluded purchases:** a Refund of an Excluded purchase is Excluded too, with the same reason and note.
+  * **Excluded purchases:** a Refund of an Excluded purchase is Excluded too, with the same reason and note, shown as Excluded "with its purchase". Put back on it puts the purchase back too, so a Refund never lowers Spend for a purchase that is still Excluded.
   * **Transfer** holds money moving between the user's own Accounts (e.g., paying the Visa from chequing). It is excluded from every Spend total. Until automatic detection exists (issue #2), Starter Rules catch the obvious cases and the user fixes misses by re-categorizing.
 * **Many-to-Many Tags:** Users can attach zero or more flexible tags to any transaction (e.g., `#tax-deductible`, `#reimbursable`, `#vacation-2026`, `#recurring`, `#impulse`).
 * **Editing:** Users can edit a transaction's merchant name, category, tags and notes. There is no manual (cash) entry and no transaction splitting in v1.

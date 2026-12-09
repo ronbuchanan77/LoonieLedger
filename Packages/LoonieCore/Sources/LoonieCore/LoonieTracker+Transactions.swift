@@ -56,6 +56,9 @@ public struct Exclusion: Hashable, Sendable {
 public enum ExcludedBy: Hashable, Sendable {
     case rule(RuleReference)
     case hand
+    /// A matched Refund Excluded because the purchase it refunds is (it
+    /// follows the purchase; Put back puts the purchase back too).
+    case purchase(transactionID: String)
 }
 
 extension LoonieTracker {
@@ -87,6 +90,7 @@ extension LoonieTracker {
             SELECT t.id, t.txn_date, t.raw_description, t.merchant_name, t.manual_merchant_name, t.amount_cents,
                    t.kind, t.original_amount_cents, t.original_currency, t.category_rule_id, t.is_manual_override, t.matched_rule_ids_json,
                    t.is_excluded, t.exclusion_reason, t.exclusion_note, t.exclusion_rule_id, t.notes,
+                   \(Self.excludedWithPurchaseSQL()) AS excluded_with_purchase_id,
                    t.account_id, a.name AS account_name, a.last_four,
                    c.id AS c_id, c.name AS c_name, c.color_hex AS c_color_hex, c.icon_name AS c_icon_name,
                    c.is_transfer AS c_is_transfer, c.is_deletable AS c_is_deletable
@@ -109,11 +113,14 @@ extension LoonieTracker {
             var exclusion: Exclusion?
             if row["is_excluded"], let reason = (row["exclusion_reason"] as String?).flatMap(ExclusionReason.init(rawValue:)) {
                 let ruleID: String? = row["exclusion_rule_id"]
-                exclusion = Exclusion(
-                    reason: reason,
-                    note: row["exclusion_note"],
-                    by: ruleID == nil ? .hand : .rule(reference(ruleID) ?? RuleReference(id: ruleID!, name: ""))
-                )
+                let by: ExcludedBy = if let purchaseID: String = row["excluded_with_purchase_id"] {
+                    .purchase(transactionID: purchaseID)
+                } else if let ruleID {
+                    .rule(reference(ruleID) ?? RuleReference(id: ruleID, name: ""))
+                } else {
+                    .hand
+                }
+                exclusion = Exclusion(reason: reason, note: row["exclusion_note"], by: by)
             }
             return TransactionListItem(
                 id: id,

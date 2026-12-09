@@ -246,9 +246,14 @@ extension LoonieTracker {
     }
 
     /// A matched Refund of an Excluded purchase is Excluded too, with the
-    /// purchase's reason, note and Rule, unless the user Excluded or put back
-    /// the Refund itself. It follows the purchase: put the purchase back, or
-    /// unmatch the Refund, and the Refund is back to what the Rules say.
+    /// purchase's reason and note (story 36), unless the user Excluded the
+    /// Refund itself, which keeps their reason. Its exclusion is not a Rule's
+    /// (`exclusion_rule_id` is cleared): it is listed as Excluded with its
+    /// purchase. A Refund put back by hand is Excluded with its purchase all
+    /// the same, so it never lowers Spend for an Excluded purchase; Put back
+    /// on it puts the purchase back too (see `putBack(transactions:)`). It
+    /// follows the purchase: put the purchase back, or unmatch the Refund,
+    /// and the Refund is back to what the Rules say.
     ///
     /// Called after Rules run (over one Statement, some transactions, or all)
     /// for the matched Refunds that run touched, on either side.
@@ -274,10 +279,21 @@ extension LoonieTracker {
         func from(_ column: String) -> String { purchase.replacingOccurrences(of: "%@", with: column) }
         try db.execute(sql: """
             UPDATE transactions SET is_excluded = 1, exclusion_reason = \(from("exclusion_reason")),
-                exclusion_note = \(from("exclusion_note")), exclusion_rule_id = \(from("exclusion_rule_id"))
+                exclusion_note = \(from("exclusion_note")), exclusion_rule_id = NULL
             WHERE id IN (\(databaseQuestionMarks(count: refundIDs.count)))
-              AND manual_exclusion_reason IS NULL AND is_manually_put_back = 0 AND \(from("is_excluded")) = 1
+              AND manual_exclusion_reason IS NULL AND \(from("is_excluded")) = 1
             """, arguments: StatementArguments(refundIDs))
+    }
+
+    /// An SQL expression: the id of the purchase `t` is Excluded with (a
+    /// matched Refund of an Excluded purchase that the user did not Exclude
+    /// by hand), or NULL. Mirrors `inheritPurchaseExclusions`.
+    static func excludedWithPurchaseSQL(alias t: String = "t") -> String {
+        """
+        (CASE WHEN \(t).refund_of_transaction_id IS NOT NULL AND \(t).manual_exclusion_reason IS NULL
+              AND (SELECT p.is_excluded FROM transactions p WHERE p.id = \(t).refund_of_transaction_id) = 1
+         THEN \(t).refund_of_transaction_id END)
+        """
     }
 
     // MARK: Helpers
