@@ -9,6 +9,7 @@ public struct StatementReader: Sendable {
     /// Layouts, tried in order; the first that recognises the text reads it.
     static let layouts: [any StatementLayout.Type] = [
         ChequingLayout.self,
+        CreditCardLayout.self,
     ]
 
     /// - Throws: `CouldNotBeRead` with the reason the words aren't a readable

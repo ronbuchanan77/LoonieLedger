@@ -11,6 +11,8 @@ public struct TransactionListItem: Identifiable, Hashable, Sendable {
     public var merchantName: String
     /// Signed CAD cents: positive is money going out.
     public var amountCents: Int
+    /// The amount as printed in another currency (USD), when it was converted.
+    public var originalAmount: OriginalAmount?
     public var kind: TransactionKind
     public var accountName: String
     public var accountLastFour: String
@@ -72,6 +74,7 @@ extension LoonieTracker {
 
             return try Row.fetchAll(db, sql: """
                 SELECT t.id, t.txn_date, t.raw_description, t.merchant_name, t.amount_cents, t.kind,
+                       t.original_amount_cents, t.original_currency,
                        t.category_rule_id, t.is_manual_override, t.matched_rule_ids_json,
                        t.is_excluded, t.exclusion_reason, t.exclusion_note, t.exclusion_rule_id,
                        a.name AS account_name, a.last_four,
@@ -107,6 +110,7 @@ extension LoonieTracker {
                     rawDescription: row["raw_description"],
                     merchantName: row["merchant_name"],
                     amountCents: row["amount_cents"],
+                    originalAmount: Self.originalAmount(cents: row["original_amount_cents"], currency: row["original_currency"]),
                     kind: TransactionKind(rawValue: row["kind"]) ?? .purchase,
                     accountName: row["account_name"],
                     accountLastFour: row["last_four"],
@@ -121,5 +125,10 @@ extension LoonieTracker {
                 )
             }
         }
+    }
+
+    private static func originalAmount(cents: Int?, currency: String?) -> OriginalAmount? {
+        guard let cents, let currency else { return nil }
+        return OriginalAmount(cents: cents, currency: currency)
     }
 }

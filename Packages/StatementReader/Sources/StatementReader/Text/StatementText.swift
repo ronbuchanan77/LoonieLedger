@@ -33,6 +33,18 @@ struct StatementText {
         lines.lazy.compactMap { DateText.period(in: $0.text) }.first
     }
 
+    /// The last four digits on the "Account number" line, which may be masked
+    /// ("4537 XXXX XXXX 1234"); the rest of the number is never kept.
+    var accountLastFour: String? {
+        for line in lines {
+            let lowered = line.text.lowercased()
+            guard let range = lowered.firstRange(of: "account number") ?? lowered.firstRange(of: "account no") else { continue }
+            let digits = lowered[range.upperBound...].filter(\.isASCIIDigit)
+            if digits.count >= 4 { return String(digits.suffix(4)) }
+        }
+        return nil
+    }
+
     private static func midY(of words: [PositionedWord]) -> Double {
         words.map(\.box.midY).reduce(0, +) / Double(words.count)
     }

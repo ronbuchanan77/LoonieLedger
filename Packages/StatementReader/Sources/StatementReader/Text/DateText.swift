@@ -18,6 +18,12 @@ enum DateText {
         return (month, day)
     }
 
+    /// The first "Month Day" in the text, e.g. the transaction date in
+    /// "001 Nov 15 Nov 17" (a reference number, then two dates).
+    static func firstMonthDay(in text: String) -> (month: Int, day: Int)? {
+        printedDates(in: text).first.map { ($0.month, $0.day) }
+    }
+
     /// The first statement period in the text: two dates in a row, the second
     /// with its year ("Feb 1, 2026 to Feb 28, 2026"). The first may leave its
     /// year off ("Dec 15 to Jan 14, 2026"); it then takes the year that puts

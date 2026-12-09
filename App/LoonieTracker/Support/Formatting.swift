@@ -9,6 +9,13 @@ extension Int {
     }
 }
 
+extension OriginalAmount {
+    /// e.g. "US$45.00", in the user's locale. Goes through Decimal.
+    var formatted: String {
+        (Decimal(cents) / 100).formatted(.currency(code: currency))
+    }
+}
+
 extension CalendarDate {
     /// e.g. "Feb 3, 2026", in the user's locale.
     var formatted: String {

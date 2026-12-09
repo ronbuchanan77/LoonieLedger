@@ -30,9 +30,16 @@ struct TransactionsScreen: View {
                     TableColumn("Account") { Text("\($0.accountName) ••\($0.accountLastFour)") }
                         .width(min: 120, ideal: 180)
                     TableColumn("Amount") { item in
-                        Text(item.amountCents.formattedAsCAD)
-                            .monospacedDigit()
-                            .frame(maxWidth: .infinity, alignment: .trailing)
+                        VStack(alignment: .trailing, spacing: 1) {
+                            Text(item.amountCents.formattedAsCAD)
+                            if let original = item.originalAmount {
+                                Text(original.formatted)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .monospacedDigit()
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                     .width(min: 80, ideal: 100, max: 140)
                 }
