@@ -11,6 +11,11 @@ let package = Package(
     ],
     targets: [
         .target(name: "StatementReader"),
-        .testTarget(name: "StatementReaderTests", dependencies: ["StatementReader"]),
+        .testTarget(
+            name: "StatementReaderTests",
+            dependencies: ["StatementReader"],
+            // Positioned words recorded from PDFs by Packages/FixtureRecorder.
+            resources: [.copy("Recorded")]
+        ),
     ]
 )
