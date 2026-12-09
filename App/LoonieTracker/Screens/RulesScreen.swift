@@ -181,8 +181,10 @@ struct Badge: View {
     }
 }
 
-/// The merchants no Rule matches yet, with their transaction count and Spend.
+/// The merchants no Rule matches yet, with their transaction count and
+/// Spend, each with Create Rule… filled in from it.
 private struct UnmatchedMerchantsSection: View {
+    @Environment(AppModel.self) private var model
     let merchants: [UnmatchedMerchant]
     @State private var isShowingAll = false
 
@@ -197,9 +199,7 @@ private struct UnmatchedMerchantsSection: View {
                     Text("\(merchant.transactionCount) transaction\(merchant.transactionCount == 1 ? "" : "s") · \(merchant.spendCents.formattedAsCAD)")
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
-                    // #17 adds a "Create Rule…" button here:
-                    // model.openNewRuleEditor(<draft pre-filled from merchant.merchantName /
-                    // merchant.exampleTransactionID>).
+                    Button("Create Rule…") { model.createRule(forMerchant: merchant.merchantName) }
                 }
             }
             if merchants.count > shownAtFirst {

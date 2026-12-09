@@ -6,7 +6,7 @@ import SwiftUI
 /// edit.
 ///
 /// Tags and Exclude or Put back have their own sections. Create a Rule
-/// from this… (#17) gets its own section here when it lands.
+/// from this… opens the Rule editor filled in from this transaction.
 struct TransactionDetailsPanel: View {
     @Environment(AppModel.self) private var model
     let transaction: TransactionListItem
@@ -55,6 +55,8 @@ struct TransactionDetailsPanel: View {
                         .buttonStyle(.link)
                     }
                 }
+                Button("Create a Rule from this…") { model.createRule(fromTransaction: transaction.id) }
+                    .help("Sort every \(transaction.merchantName) like this, now and in future Statements")
             }
 
             Section("Tags") {

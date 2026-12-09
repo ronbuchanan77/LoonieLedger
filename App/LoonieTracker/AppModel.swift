@@ -25,6 +25,9 @@ final class AppModel {
     var selectedScreen: AppScreen? = .spend
     /// The Rule open in the Rules screen's editor, if any (see `AppModel+Rules.swift`).
     var ruleEditor: RuleEditorRequest?
+    /// "Do the same for every <merchant>?", offered after a hand Category
+    /// change (see `AppModel+TeachFromTransaction.swift`).
+    var teachingOffer: TeachingOffer?
     /// Goes up every time the data is reloaded, so screens that query the
     /// Core themselves (Spend) know to query again.
     private(set) var revision = 0
@@ -113,8 +116,10 @@ final class AppModel {
         return try? tracker?.whyCategory(forTransaction: transaction.id)
     }
 
-    /// Sets the Category by hand on every transaction in `ids`.
-    func setCategory(_ categoryID: String, for ids: [String]) {
+    /// Sets the Category by hand on every transaction in `ids`. Returns
+    /// whether it worked.
+    @discardableResult
+    func setCategory(_ categoryID: String, for ids: [String]) -> Bool {
         edit("Couldn't set the Category") { try $0.setCategory(categoryID, forTransactions: ids) }
     }
 
@@ -239,14 +244,18 @@ final class AppModel {
         edit("Couldn't unmatch the Refund") { try $0.unmatchRefund(refundID) }
     }
 
-    /// Runs a change through the Core, then reloads; shows `failure` if it fails.
-    func edit(_ failure: String, _ change: (LoonieTracker) throws -> Void) {
-        guard let tracker else { return }
+    /// Runs a change through the Core, then reloads; shows `failure` if it
+    /// fails. Returns whether it worked.
+    @discardableResult
+    func edit(_ failure: String, _ change: (LoonieTracker) throws -> Void) -> Bool {
+        guard let tracker else { return false }
         do {
             try change(tracker)
             reload()
+            return true
         } catch {
             loadError = "\(failure): \(error.localizedDescription)"
+            return false
         }
     }
 }

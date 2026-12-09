@@ -22,6 +22,7 @@ struct TransactionsScreen: View {
             } else {
                 TagsSummary(selectedTag: $filter.tag)
                 filterBar
+                if let offer = model.teachingOffer { TeachingOfferBar(offer: offer) }
                 if selection.count > 1 { bulkBar }
                 Divider()
                 if listed.isEmpty {
@@ -210,6 +211,11 @@ struct TransactionsScreen: View {
             }
             .width(min: 80, ideal: 100, max: 140)
         }
+        .contextMenu(forSelectionType: String.self) { ids in
+            if ids.count == 1, let id = ids.first {
+                Button("Create a Rule from this…") { model.createRule(fromTransaction: id) }
+            }
+        }
     }
 
     private func summary(_ listed: [TransactionListItem]) -> some View {
@@ -221,6 +227,27 @@ struct TransactionsScreen: View {
         .foregroundStyle(.secondary)
         .padding(.horizontal, 12)
         .padding(.vertical, 4)
+    }
+}
+
+/// "You moved X to Y. Do the same for every X?" after a hand Category change.
+private struct TeachingOfferBar: View {
+    @Environment(AppModel.self) private var model
+    let offer: TeachingOffer
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "wand.and.stars").foregroundStyle(.tint)
+            Text("You moved **\(offer.merchantName)** to **\(offer.categoryName)**. Do the same for every \(offer.merchantName), now and in future Statements?")
+                .lineLimit(2)
+            Spacer()
+            Button("Create a Rule…") { model.acceptTeachingOffer() }
+                .buttonStyle(.borderedProminent)
+            Button("Just this one") { model.dismissTeachingOffer() }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(Color.accentColor.opacity(0.12))
     }
 }
 
@@ -248,7 +275,8 @@ private struct RowCategoryPicker: View {
     }
 }
 
-/// Picks a transaction's Category; choosing one sets it by hand.
+/// Picks a transaction's Category; choosing one sets it by hand and offers
+/// "Do the same for every <merchant>?".
 struct CategoryPicker: View {
     @Environment(AppModel.self) private var model
     let transaction: TransactionListItem
@@ -257,7 +285,7 @@ struct CategoryPicker: View {
         Picker("Category", selection: Binding(
             get: { transaction.category.id },
             set: { newID in
-                if newID != transaction.category.id { model.setCategory(newID, for: [transaction.id]) }
+                if newID != transaction.category.id { model.setCategoryByHand(newID, forTransaction: transaction.id) }
             }
         )) {
             ForEach(model.categories) { category in
