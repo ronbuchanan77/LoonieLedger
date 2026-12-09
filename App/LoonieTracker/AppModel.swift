@@ -19,6 +19,11 @@ final class AppModel {
     private(set) var loadError: String?
     /// Set to show the Choose PDFs… panel (from a button or File › Import Statements).
     var isChoosingPDFs = false
+    /// The screen shown beside the sidebar. The app opens on Spend.
+    var selectedScreen: AppScreen? = .spend
+    /// Goes up every time the data is reloaded, so screens that query the
+    /// Core themselves (Spend) know to query again.
+    private(set) var revision = 0
 
     var isImporting: Bool { importQueue.contains { !$0.isFinished } }
 
@@ -44,6 +49,7 @@ final class AppModel {
             statements = try tracker.statements()
             coverage = try tracker.statementCoverage(months: 12, endingWith: .containing(.now))
             loadError = nil
+            revision += 1
         } catch {
             loadError = error.localizedDescription
         }
