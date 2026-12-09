@@ -50,13 +50,15 @@ enum CreditCardLayout: StatementLayout {
         )
     }
 
-    /// The card's product name, e.g. "Scotia Momentum Visa Infinite card".
+    /// The card's product name, e.g. "Scotia Momentum Visa Infinite card" or
+    /// "American Express Card".
     private static func cardName(_ text: StatementText) -> String {
         let name = text.lines.first { line in
             let lowered = line.text.lowercased()
-            return lowered.contains("visa") && !lowered.contains("number") && !lowered.contains(where: \.isASCIIDigit)
+            let isCardName = lowered.contains("visa") || lowered.contains("american express")
+            return isCardName && !lowered.contains("number") && !lowered.contains(where: \.isASCIIDigit)
         }
-        return name?.text ?? "Scotia Visa"
+        return name?.text ?? "Scotiabank Credit Card"
     }
 }
 

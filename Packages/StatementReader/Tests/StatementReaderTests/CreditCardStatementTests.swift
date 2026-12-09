@@ -21,6 +21,22 @@ struct CreditCardStatementTests {
         ))
     }
 
+    @Test func readsAnAmexStatementWhoseAccountNumberIsLabelledAccountHash() throws {
+        var fixture = CreditCardFixture(rows: [
+            .init(ref: "001", transactionDate: "Oct 14", postDate: "Oct 15", details: "DOMINOS PIZZA CARLETON PLACE ON", amount: "23.45"),
+        ])
+        fixture.bankName = "Scotiabank Gold"
+        fixture.cardName = "American Express Card"
+        fixture.accountLabel = "Account #"
+        fixture.accountNumber = "3749 XXXXXX 91004"
+
+        let statement = try reader.read(fixture.words)
+
+        #expect(statement.account == ReadAccount(
+            kind: .creditCard, name: "American Express Card", lastFour: "1004"
+        ))
+    }
+
     @Test func theStatementMonthIsTheMonthThePeriodEnds() throws {
         let fixture = CreditCardFixture(rows: [
             .init(transactionDate: "Nov 16", details: "TIM HORTONS #1234", amount: "3.45"),
@@ -72,6 +88,18 @@ struct CreditCardStatementTests {
 
         #expect(statement.transactions.map(\.kind) == [.cardPayment, .cardPayment, .cashBack, .refund])
         #expect(statement.transactions.map(\.amountCents) == [-50000, -20000, -2418, -7999])
+    }
+
+    @Test func aMinusPrintedAsItsOwnWordAfterTheAmountMakesACredit() throws {
+        var fixture = CreditCardFixture(rows: [
+            .init(transactionDate: "Nov 11", details: "PAYMENT FROM - *****12*3456", amount: "4,945.99", detachedMinus: true),
+            .init(transactionDate: "Nov 12", details: "CANADIAN TIRE #55", amount: "41.00"),
+        ])
+
+        let statement = try reader.read(fixture.words)
+
+        #expect(statement.transactions.map(\.kind) == [.cardPayment, .purchase])
+        #expect(statement.transactions.map(\.amountCents) == [-494_599, 4100])
     }
 
     @Test func foldsWrappedDetailsIntoOneDescription() throws {

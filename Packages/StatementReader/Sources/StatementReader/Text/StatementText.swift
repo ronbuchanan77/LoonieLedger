@@ -34,11 +34,14 @@ struct StatementText {
     }
 
     /// The last four digits on the "Account number" line, which may be masked
-    /// ("4537 XXXX XXXX 1234"); the rest of the number is never kept.
+    /// ("4537 XXXX XXXX 1234"); the rest of the number is never kept. Some
+    /// Statements (Amex) print it as "Account #" instead.
     var accountLastFour: String? {
         for line in lines {
             let lowered = line.text.lowercased()
-            guard let range = lowered.firstRange(of: "account number") ?? lowered.firstRange(of: "account no") else { continue }
+            guard let range = lowered.firstRange(of: "account number")
+                ?? lowered.firstRange(of: "account no")
+                ?? lowered.firstRange(of: "account #") else { continue }
             let digits = lowered[range.upperBound...].filter(\.isASCIIDigit)
             if digits.count >= 4 { return String(digits.suffix(4)) }
         }
