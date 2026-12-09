@@ -23,6 +23,8 @@ final class AppModel {
     var isChoosingPDFs = false
     /// The screen shown beside the sidebar. The app opens on Spend.
     var selectedScreen: AppScreen? = .spend
+    /// The Rule open in the Rules screen's editor, if any (see `AppModel+Rules.swift`).
+    var ruleEditor: RuleEditorRequest?
     /// Goes up every time the data is reloaded, so screens that query the
     /// Core themselves (Spend) know to query again.
     private(set) var revision = 0
@@ -178,7 +180,8 @@ final class AppModel {
         edit("Couldn't remove the Tag") { try $0.deleteTag(name) }
     }
 
-    private func edit(_ failure: String, _ change: (LoonieTracker) throws -> Void) {
+    /// Runs a change through the Core, then reloads; shows `failure` if it fails.
+    func edit(_ failure: String, _ change: (LoonieTracker) throws -> Void) {
         guard let tracker else { return }
         do {
             try change(tracker)

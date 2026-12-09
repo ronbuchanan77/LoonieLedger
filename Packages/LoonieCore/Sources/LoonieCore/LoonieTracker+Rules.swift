@@ -14,10 +14,7 @@ extension LoonieTracker {
     public func addRule(_ draft: RuleDraft) throws -> Rule {
         try database.write { db in
             let top = try Int.fetchOne(db, sql: "SELECT MIN(priority) FROM rules") ?? 1
-            var appliesFrom: Int?
-            if draft.appliesTo == .futureStatementsOnly {
-                appliesFrom = (try Int.fetchOne(db, sql: "SELECT MAX(sequence) FROM statement_import_sequence") ?? 0) + 1
-            }
+            let appliesFrom = try Self.appliesFromStatementImport(for: draft.appliesTo, keeping: nil, in: db)
             let rule = Rule(
                 id: UUID().uuidString, name: draft.name, match: draft.match, conditions: draft.conditions,
                 actions: draft.actions, stopsProcessing: draft.stopsProcessing, isEnabled: draft.isEnabled,

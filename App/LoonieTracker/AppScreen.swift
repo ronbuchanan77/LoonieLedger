@@ -5,6 +5,7 @@ import SwiftUI
 enum AppScreen: String, CaseIterable, Identifiable, Hashable {
     case spend
     case transactions
+    case rules
     case statements
     case excluded
 
@@ -14,6 +15,7 @@ enum AppScreen: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .spend: "Spend"
         case .transactions: "Transactions"
+        case .rules: "Rules"
         case .statements: "Statements"
         case .excluded: "Excluded"
         }
@@ -23,6 +25,7 @@ enum AppScreen: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .spend: "chart.pie"
         case .transactions: "list.bullet.rectangle"
+        case .rules: "list.number"
         case .statements: "doc.on.doc"
         case .excluded: "minus.circle"
         }
@@ -33,6 +36,7 @@ enum AppScreen: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .spend: SpendScreen()
         case .transactions: TransactionsScreen()
+        case .rules: RulesScreen()
         case .statements: StatementsScreen()
         case .excluded: ExcludedScreen()
         }
