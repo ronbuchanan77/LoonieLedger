@@ -71,8 +71,15 @@ extension LoonieTracker {
     /// transactions, or all) and stores the results. Hand edits are read,
     /// never written.
     static func applyRules(in db: Database, statementID: String? = nil, transactionIDs: [String]? = nil) throws {
+        try runRules(on: ruleInputRows(in: db, statementID: statementID, transactionIDs: transactionIDs), in: db)
+        // A matched Refund follows its purchase's exclusion (#20).
+        try inheritPurchaseExclusions(in: db, statementID: statementID, transactionIDs: transactionIDs)
+    }
+
+    /// Runs the Rules over the given `ruleInputRows` and stores the results.
+    static func runRules(on rows: [Row], in db: Database) throws {
         let engine = RulesEngine(rules: try loadRules(db))
-        for row in try ruleInputRows(in: db, statementID: statementID, transactionIDs: transactionIDs) {
+        for row in rows {
             try store(engine.outcome(for: ruleSubject(row), handEdits: handEdits(row)),
                       forTransaction: row["id"], in: db)
         }

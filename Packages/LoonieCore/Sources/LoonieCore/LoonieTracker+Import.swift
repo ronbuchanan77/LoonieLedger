@@ -25,6 +25,9 @@ public struct ImportedStatement: Hashable, Sendable {
     public var transactionsAdded: Int
     /// Spend of the transactions added, in CAD cents.
     public var spendCents: Int
+    /// Refunds this Statement brought in that were matched to purchases in
+    /// earlier months, changing those months' Spend (#20).
+    public var refundsInEarlierMonths: [EarlierMonthRefunds] = []
 }
 
 /// What happened to one file given to the importer.
@@ -92,6 +95,7 @@ extension LoonieTracker {
             }
 
             try Self.sortImportedStatement(statementID, in: db)
+            try Self.matchRefunds(onAccount: account.id, in: db)
 
             let spend = try Int.fetchOne(
                 db,
@@ -105,7 +109,8 @@ extension LoonieTracker {
                 periodEnd: statement.periodEnd,
                 statementMonth: statement.statementMonth,
                 transactionsAdded: added,
-                spendCents: spend
+                spendCents: spend,
+                refundsInEarlierMonths: try Self.earlierMonthRefunds(statementID: statementID, in: db)
             ))
         }
     }

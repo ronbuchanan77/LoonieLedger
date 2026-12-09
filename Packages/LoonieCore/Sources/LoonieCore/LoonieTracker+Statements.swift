@@ -88,8 +88,10 @@ extension LoonieTracker {
     /// can then be imported again.
     public func removeStatement(id: String) throws {
         try database.write { db in
+            let releasedRefunds = try Self.releaseRefunds(ofStatement: id, in: db)
             try db.execute(sql: "DELETE FROM transactions WHERE statement_id = ?", arguments: [id])
             try db.execute(sql: "DELETE FROM statements WHERE id = ?", arguments: [id])
+            try Self.rematchRefunds(releasedRefunds, in: db)
         }
     }
 

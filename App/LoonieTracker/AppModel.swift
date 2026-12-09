@@ -207,6 +207,36 @@ final class AppModel {
         edit("Couldn't mark the work trip") { try $0.markWorkTrip(named: name, transactions: ids) }
     }
 
+    // MARK: Refunds
+
+    /// A Refund's match, or a purchase's Refunds; nil for anything else.
+    func refundStatus(for id: String) -> RefundStatus? {
+        _ = transactions
+        return try? tracker?.refundStatus(forTransaction: id)
+    }
+
+    /// The purchases a Refund could be matched to by hand.
+    func refundMatchCandidates(for refundID: String) -> [TransactionListItem] {
+        _ = transactions
+        return (try? tracker?.refundMatchCandidates(forRefund: refundID)) ?? []
+    }
+
+    /// The Unmatched Refund to-do.
+    func unmatchedRefunds() -> [TransactionListItem] {
+        _ = transactions
+        return (try? tracker?.unmatchedRefunds()) ?? []
+    }
+
+    /// Change match.
+    func matchRefund(_ refundID: String, toPurchase purchaseID: String) {
+        edit("Couldn't change the match") { try $0.matchRefund(refundID, toPurchase: purchaseID) }
+    }
+
+    /// Not a refund for this.
+    func unmatchRefund(_ refundID: String) {
+        edit("Couldn't unmatch the Refund") { try $0.unmatchRefund(refundID) }
+    }
+
     private func edit(_ failure: String, _ change: (LoonieTracker) throws -> Void) {
         guard let tracker else { return }
         do {
@@ -260,6 +290,7 @@ struct ImportItem: Identifiable {
                 + "\(statement.periodStart.formatted) – \(statement.periodEnd.formatted), "
                 + "\(count) transaction\(count == 1 ? "" : "s"), "
                 + "\(statement.spendCents.formattedAsCAD) Spend"
+                + statement.refundsInEarlierMonths.map { "\n" + $0.summary }.joined()
         case .finished(.success(.skippedAsDuplicate)):
             return "Skipped: this Statement was already imported."
         case .finished(.success(.couldNotBeRead(let reason))):

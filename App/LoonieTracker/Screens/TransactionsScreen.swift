@@ -75,6 +75,7 @@ struct TransactionsScreen: View {
             Picker("Show", selection: $filter.show) {
                 Text("All").tag(TransactionFilter.Show.all)
                 Text("Uncategorized · \(uncategorizedCount)").tag(TransactionFilter.Show.uncategorized)
+                Text("Unmatched Refunds · \(model.unmatchedRefunds().count)").tag(TransactionFilter.Show.unmatchedRefunds)
                 Text("Excluded · \(excludedCount)").tag(TransactionFilter.Show.excluded)
                 Text("Transfers").tag(TransactionFilter.Show.transfers)
             }

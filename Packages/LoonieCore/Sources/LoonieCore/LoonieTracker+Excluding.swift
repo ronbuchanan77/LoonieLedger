@@ -77,7 +77,7 @@ extension LoonieTracker {
         let totals = try database.read { db in
             Dictionary(
                 try Row.fetchAll(db, sql: """
-                    SELECT \(Spend.monthSQL()) AS month, SUM(t.amount_cents) AS total
+                    SELECT substr(t.txn_date, 1, 7) AS month, SUM(t.amount_cents) AS total
                     FROM transactions t WHERE \(Spend.excludedSQL()) GROUP BY month
                     """).map { ($0["month"] as String, $0["total"] as Int) },
                 uniquingKeysWith: { first, _ in first }
