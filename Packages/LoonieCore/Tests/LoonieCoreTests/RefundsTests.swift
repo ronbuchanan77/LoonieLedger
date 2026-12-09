@@ -417,4 +417,97 @@ struct RefundsTests {
         #expect(try item("2026-04-03", -5_000).exclusion == nil)
         #expect(try spend(Self.april) == -5_000)
     }
+
+    // MARK: Excluded with its purchase (story 36)
+
+    @Test func aRefundOfAPurchaseExcludedByHandSaysItIsExcludedWithItsPurchase() throws {
+        try importVisa([
+            Build.purchase("2026-03-03", "GEARHAUS #12 TORONTO ON", 20_000),
+            Build.refund("2026-04-03", "GEARHAUS #12 TORONTO ON", 5_000),
+        ], file: "visa.pdf")
+        let purchase = try item("2026-03-03", 20_000)
+        try tracker.exclude(transaction: purchase.id, reason: .workExpense, note: "Calgary trip")
+
+        let refund = try item("2026-04-03", -5_000)
+        #expect(refund.exclusion?.by == .purchase(transactionID: purchase.id))
+        #expect(try item("2026-03-03", 20_000).exclusion?.by == .hand)
+        let listed = try tracker.excludedTransactions().flatMap(\.transactions).first { $0.id == refund.id }
+        #expect(listed?.exclusion?.by == .purchase(transactionID: purchase.id))
+    }
+
+    @Test func aRefundOfAPurchaseExcludedByARuleSaysItIsExcludedWithItsPurchase() throws {
+        try tracker.addRule(.description(contains: "GEARHAUS #12", RuleActions(exclude: .notMine)))
+        try importVisa([
+            Build.purchase("2026-03-03", "GEARHAUS #12 TORONTO ON", 20_000),
+            Build.refund("2026-04-03", "GEARHAUS #40 MISSISSAUGA ON", 5_000),
+        ], file: "visa.pdf")
+        let purchase = try item("2026-03-03", 20_000)
+
+        #expect(try item("2026-04-03", -5_000).exclusion?.by == .purchase(transactionID: purchase.id))
+        #expect(try item("2026-04-03", -5_000).exclusion?.reason == .notMine)
+    }
+
+    @Test func puttingBackARefundOfAPurchaseExcludedByHandPutsThePurchaseBackToo() throws {
+        try importVisa([
+            Build.purchase("2026-03-03", "GEARHAUS #12 TORONTO ON", 20_000),
+            Build.refund("2026-04-03", "GEARHAUS #12 TORONTO ON", 5_000),
+        ], file: "visa.pdf")
+        let purchase = try item("2026-03-03", 20_000)
+        try tracker.exclude(transaction: purchase.id, reason: .workExpense, note: "Calgary hotel")
+
+        try tracker.putBack(transaction: try item("2026-04-03", -5_000).id)
+
+        #expect(try item("2026-03-03", 20_000).exclusion == nil)
+        #expect(try item("2026-04-03", -5_000).exclusion == nil)
+        #expect(try spend(Self.march) == 15_000)
+        #expect(try spend(Self.march, category: shopping) == 15_000)
+        #expect(try tracker.excludedTotal(in: .month(Self.march)).cents == 0)
+    }
+
+    @Test func puttingBackARefundOfAPurchaseExcludedByARulePutsThePurchaseBackToo() throws {
+        // The Rule matches the Refund as well as the purchase.
+        try tracker.addRule(.description(contains: "GEARHAUS #12", RuleActions(exclude: .workExpense)))
+        try importVisa([
+            Build.purchase("2026-03-03", "GEARHAUS #12 TORONTO ON", 20_000),
+            Build.refund("2026-04-03", "GEARHAUS #12 TORONTO ON", 5_000),
+        ], file: "visa.pdf")
+
+        try tracker.putBack(transaction: try item("2026-04-03", -5_000).id)
+        let rerun = try tracker.addRule(.description(contains: "GEARHAUS", RuleActions(categoryID: dining)))
+        try tracker.deleteRule(id: rerun.id)
+
+        #expect(try item("2026-03-03", 20_000).exclusion == nil)
+        #expect(try item("2026-04-03", -5_000).exclusion == nil)
+        #expect(try spend(Self.march) == 15_000)
+        #expect(try spend(Self.april) == 0)
+    }
+
+    @Test func aRefundPutBackByHandIsExcludedWhenItsPurchaseIsExcludedLater() throws {
+        try importVisa([
+            Build.purchase("2026-03-03", "GEARHAUS #12 TORONTO ON", 20_000),
+            Build.refund("2026-04-03", "GEARHAUS #12 TORONTO ON", 5_000),
+        ], file: "visa.pdf")
+        let purchase = try item("2026-03-03", 20_000)
+        try tracker.putBack(transaction: try item("2026-04-03", -5_000).id)
+
+        try tracker.exclude(transaction: purchase.id, reason: .workExpense)
+
+        #expect(try item("2026-04-03", -5_000).exclusion?.by == .purchase(transactionID: purchase.id))
+        #expect(try spend(Self.march) == 0)
+        #expect(try spend(Self.march, category: shopping) == 0)
+    }
+
+    @Test func aRefundExcludedByHandKeepsItsOwnReasonWhenItsPurchaseIsExcluded() throws {
+        try importVisa([
+            Build.purchase("2026-03-03", "GEARHAUS #12 TORONTO ON", 20_000),
+            Build.refund("2026-04-03", "GEARHAUS #12 TORONTO ON", 5_000),
+        ], file: "visa.pdf")
+        let purchase = try item("2026-03-03", 20_000)
+        try tracker.exclude(transaction: try item("2026-04-03", -5_000).id, reason: .paidBack, note: "Sam")
+
+        try tracker.exclude(transaction: purchase.id, reason: .workExpense)
+
+        #expect(try item("2026-04-03", -5_000).exclusion == Exclusion(reason: .paidBack, note: "Sam", by: .hand))
+        #expect(try spend(Self.march) == 0)
+    }
 }

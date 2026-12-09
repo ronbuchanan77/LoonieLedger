@@ -17,6 +17,10 @@ struct RefundSection: View {
                      ? "Matched by you. Counts in the purchase's month and Category."
                      : "Counts in the purchase's month and Category.")
                     .foregroundStyle(.secondary)
+                if case .purchase = transaction.exclusion?.by {
+                    Text("Excluded with the purchase, so it doesn't lower Spend.")
+                        .foregroundStyle(.secondary)
+                }
                 RefundMatchActions(refundID: transaction.id, isMatched: true)
             }
         case .unmatched:

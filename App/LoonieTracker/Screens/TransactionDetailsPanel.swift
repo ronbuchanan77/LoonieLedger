@@ -65,7 +65,7 @@ struct TransactionDetailsPanel: View {
             Section("Spend") {
                 if let exclusion = transaction.exclusion {
                     ExclusionLabel(exclusion: exclusion)
-                    Button("Put back") { model.putBack([transaction.id]) }
+                    PutBackButton(transactionID: transaction.id, exclusion: exclusion)
                         .buttonStyle(.link)
                 } else {
                     Text("Counted as Spend.").foregroundStyle(.secondary)
