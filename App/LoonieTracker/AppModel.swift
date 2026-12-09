@@ -12,6 +12,8 @@ final class AppModel {
     let launchError: String?
 
     private(set) var transactions: [TransactionListItem] = []
+    private(set) var categories: [LoonieCore.Category] = []
+    private(set) var accounts: [Account] = []
     private(set) var statements: [StatementListItem] = []
     private(set) var coverage = StatementCoverage(months: [], accounts: [])
     /// One entry per file from the current or most recent import.
@@ -41,6 +43,8 @@ final class AppModel {
         guard let tracker else { return }
         do {
             transactions = try tracker.transactions()
+            categories = try tracker.categories()
+            accounts = try tracker.accounts()
             statements = try tracker.statements()
             coverage = try tracker.statementCoverage(months: 12, endingWith: .containing(.now))
             loadError = nil
@@ -83,6 +87,49 @@ final class AppModel {
             reload()
         } catch {
             loadError = "Couldn't remove \(statement.fileName): \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: Transactions (search, filters and hand edits)
+
+    /// The transactions passing `filter`, newest first.
+    func transactions(matching filter: TransactionFilter) -> [TransactionListItem] {
+        guard let tracker else { return [] }
+        // Reading `transactions` makes views re-query whenever data changes.
+        _ = transactions
+        return (try? tracker.transactions(matching: filter)) ?? []
+    }
+
+    func whyCategory(for transaction: TransactionListItem) -> CategoryExplanation? {
+        _ = transactions
+        return try? tracker?.whyCategory(forTransaction: transaction.id)
+    }
+
+    /// Sets the Category by hand on every transaction in `ids`.
+    func setCategory(_ categoryID: String, for ids: [String]) {
+        edit("Couldn't set the Category") { try $0.setCategory(categoryID, forTransactions: ids) }
+    }
+
+    /// "Go back to what the Rules say".
+    func resetCategory(for id: String) {
+        edit("Couldn't go back to what the Rules say") { try $0.resetCategory(forTransaction: id) }
+    }
+
+    func setMerchantName(_ name: String, for id: String) {
+        edit("Couldn't rename the merchant") { try $0.setMerchantName(name, forTransaction: id) }
+    }
+
+    func setNote(_ note: String, for id: String) {
+        edit("Couldn't save the note") { try $0.setNote(note, forTransaction: id) }
+    }
+
+    private func edit(_ failure: String, _ change: (LoonieTracker) throws -> Void) {
+        guard let tracker else { return }
+        do {
+            try change(tracker)
+            reload()
+        } catch {
+            loadError = "\(failure): \(error.localizedDescription)"
         }
     }
 }

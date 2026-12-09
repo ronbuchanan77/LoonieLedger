@@ -15,15 +15,7 @@ struct CategoryLabel: View {
             Image(systemName: category.iconName)
                 .foregroundStyle(Color(hex: category.colorHex))
         }
-        .help(explanation)
-    }
-
-    private var explanation: String {
-        switch source {
-        case .rule(let rule): "From Rule \"\(rule.name)\""
-        case .setByHand: "You set this"
-        case .noRule: "No Rule matches"
-        }
+        .help(source.summary)
     }
 }
 
