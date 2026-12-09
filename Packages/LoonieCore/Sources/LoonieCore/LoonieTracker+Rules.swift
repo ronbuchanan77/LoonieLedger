@@ -13,27 +13,7 @@ extension LoonieTracker {
     @discardableResult
     public func addRule(_ draft: RuleDraft) throws -> Rule {
         try database.write { db in
-            let top = try Int.fetchOne(db, sql: "SELECT MIN(priority) FROM rules") ?? 1
-            let appliesFrom = try Self.appliesFromStatementImport(for: draft.appliesTo, keeping: nil, in: db)
-            let rule = Rule(
-                id: UUID().uuidString, name: draft.name, match: draft.match, conditions: draft.conditions,
-                actions: draft.actions, stopsProcessing: draft.stopsProcessing, isEnabled: draft.isEnabled,
-                isStarter: false, starterKey: nil, appliesFromStatementImport: appliesFrom
-            )
-            try db.execute(
-                sql: """
-                    INSERT INTO rules (id, name, priority, is_enabled, stop_processing, match_mode, conditions_json,
-                        target_category_id, override_merchant_name, add_tags_json, exclusion_reason,
-                        applies_from_statement_import)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                arguments: [
-                    rule.id, rule.name, top - 1, rule.isEnabled, rule.stopsProcessing, rule.match.rawValue,
-                    RuleConditionsJSON.encode(rule.conditions), rule.actions.categoryID,
-                    rule.actions.renameMerchantTo, RuleConditionsJSON.encodeTags(rule.actions.addTags),
-                    rule.actions.exclude?.rawValue, appliesFrom,
-                ]
-            )
+            let rule = try Self.storeRule(draft, replacing: nil, in: db)
             try Self.applyRules(in: db)
             return rule
         }

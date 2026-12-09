@@ -71,21 +71,7 @@ extension LoonieTracker {
     @discardableResult
     public func updateRule(id: String, with draft: RuleDraft) throws -> Rule {
         try database.write { db in
-            let rule = try Self.rules(with: draft, replacing: id, in: db).draftRule
-            try db.execute(
-                sql: """
-                    UPDATE rules SET name = ?, is_enabled = ?, stop_processing = ?, match_mode = ?, conditions_json = ?,
-                        target_category_id = ?, override_merchant_name = ?, add_tags_json = ?, exclusion_reason = ?,
-                        applies_from_statement_import = ?
-                    WHERE id = ?
-                    """,
-                arguments: [
-                    rule.name, rule.isEnabled, rule.stopsProcessing, rule.match.rawValue,
-                    RuleConditionsJSON.encode(rule.conditions), rule.actions.categoryID, rule.actions.renameMerchantTo,
-                    RuleConditionsJSON.encodeTags(rule.actions.addTags), rule.actions.exclude?.rawValue,
-                    rule.appliesFromStatementImport, id,
-                ]
-            )
+            let rule = try Self.storeRule(draft, replacing: id, in: db)
             try Self.applyRules(in: db)
             return rule
         }
@@ -193,6 +179,48 @@ extension LoonieTracker {
         )
         rules.insert(rule, at: 0)
         return (rules, rule)
+    }
+
+    /// Stores `draft` in the Rule list: in place of the Rule `id`, or (when
+    /// nil) as a new Rule at the top. It doesn't run the Rules. Saving
+    /// (`addRule`, `updateRule`) and the preview (in a savepoint it rolls
+    /// back) both store the draft here.
+    @discardableResult
+    static func storeRule(_ draft: RuleDraft, replacing id: String?, in db: Database) throws -> Rule {
+        let rule = try rules(with: draft, replacing: id, in: db).draftRule
+        if id == nil {
+            let top = try Int.fetchOne(db, sql: "SELECT MIN(priority) FROM rules") ?? 1
+            try db.execute(
+                sql: """
+                    INSERT INTO rules (id, name, priority, is_enabled, stop_processing, match_mode, conditions_json,
+                        target_category_id, override_merchant_name, add_tags_json, exclusion_reason,
+                        applies_from_statement_import)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                arguments: [
+                    rule.id, rule.name, top - 1, rule.isEnabled, rule.stopsProcessing, rule.match.rawValue,
+                    RuleConditionsJSON.encode(rule.conditions), rule.actions.categoryID,
+                    rule.actions.renameMerchantTo, RuleConditionsJSON.encodeTags(rule.actions.addTags),
+                    rule.actions.exclude?.rawValue, rule.appliesFromStatementImport,
+                ]
+            )
+        } else {
+            try db.execute(
+                sql: """
+                    UPDATE rules SET name = ?, is_enabled = ?, stop_processing = ?, match_mode = ?, conditions_json = ?,
+                        target_category_id = ?, override_merchant_name = ?, add_tags_json = ?, exclusion_reason = ?,
+                        applies_from_statement_import = ?
+                    WHERE id = ?
+                    """,
+                arguments: [
+                    rule.name, rule.isEnabled, rule.stopsProcessing, rule.match.rawValue,
+                    RuleConditionsJSON.encode(rule.conditions), rule.actions.categoryID, rule.actions.renameMerchantTo,
+                    RuleConditionsJSON.encodeTags(rule.actions.addTags), rule.actions.exclude?.rawValue,
+                    rule.appliesFromStatementImport, id,
+                ]
+            )
+        }
+        return rule
     }
 
     /// Where a Rule saved now starts: nil for every Statement; for "future

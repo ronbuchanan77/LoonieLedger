@@ -207,6 +207,30 @@ struct RulePreviewTests {
         }
     }
 
+    @Test func excludingAPurchaseShowsItsMatchedRefundExcludedToo() throws {
+        let purchase = try tracker.transactions().first { $0.rawDescription == "ZORBA GRILL" && $0.kind == .purchase }
+        let refund = try tracker.transactions().first { $0.rawDescription == "ZORBA GRILL" && $0.kind == .refund }
+        let purchaseID = try #require(purchase?.id)
+        let refundID = try #require(refund?.id)
+        guard case .matched(let link) = try tracker.refundStatus(forTransaction: refundID) else {
+            Issue.record("The Refund should be matched to its purchase")
+            return
+        }
+        #expect(link.transactionID == purchaseID)
+        let draft = RuleDraft(name: "Grill purchases",
+                              conditions: [.rawDescription(.contains(["ZORBA GRILL"])), .kind(isAnyOf: [.purchase])],
+                              actions: RuleActions(exclude: .workExpense))
+
+        let preview = try tracker.previewRule(draft, sampleSize: .max)
+
+        #expect(preview.matchCount == 1, "The draft itself matches only the purchase")
+        #expect(Set(preview.changes.map(\.transactionID)) == [purchaseID, refundID])
+        let refundChange = try #require(preview.changes.first { $0.transactionID == refundID })
+        #expect(refundChange.before.exclusion == nil)
+        #expect(refundChange.after.exclusion == .workExpense, "A matched Refund follows its purchase (#20)")
+        try expectSaveMatchesPreview(draft) { try tracker.addRule(draft) }
+    }
+
     @Test func savingAnAccountRuleGivesWhatThePreviewShowed() throws {
         let draft = RuleDraft(name: "Visa", conditions: [.account(isAnyOf: [visaID])],
                               actions: RuleActions(addTags: ["visa"]))

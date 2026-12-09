@@ -52,59 +52,35 @@ public struct SortingResult: Hashable, Sendable {
 
 extension LoonieTracker {
     /// A dry run of `draft`: as a new Rule at the top, or in place of the
-    /// Rule `id`. It runs the same Rules engine over the same Rule list that
-    /// saving (`addRule`, `updateRule`) would, and compares with what the
-    /// current Rules give, so the preview and the save can't disagree.
-    /// Nothing is stored. `sampleSize` limits `changes`, not the counts.
+    /// Rule `id`. Inside a savepoint that is always rolled back, it stores
+    /// the draft and sorts the stored transactions exactly as saving
+    /// (`addRule`, `updateRule`) does, Refunds following their purchases'
+    /// exclusions included, and compares with what the current Rules give.
+    /// There is one implementation, so the preview and the save can't
+    /// disagree. Nothing is kept. `sampleSize` limits `changes`, not the counts.
     public func previewRule(_ draft: RuleDraft, replacing id: String? = nil, sampleSize: Int = 6) throws -> RulePreview {
-        try database.read { db in
-            let current = try Self.loadRules(db)
-            let (proposed, draftRule) = try Self.rules(with: draft, replacing: id, in: db)
+        try database.write { db in
+            var preview = try Self.previewMatches(draft, replacing: id, in: db)
 
-            // To tell what the draft matches and what beats it, look at it as
-            // if it were on and applied to every Statement, in its place.
-            var probe = draftRule
-            probe.isEnabled = true
-            probe.appliesFromStatementImport = nil
-            let alone = RulesEngine(rules: [probe])
-            let ranked = RulesEngine(rules: proposed.map { $0.id == probe.id ? probe : $0 })
-            let before = RulesEngine(rules: current)
-            let after = RulesEngine(rules: proposed)
-
-            let categories = Dictionary(uniqueKeysWithValues: try Row.fetchAll(db, sql: "SELECT * FROM categories").map { (Category(row: $0).id, Category(row: $0)) })
-            let result = { (outcome: RulesOutcome) in
-                SortingResult(
-                    category: categories[outcome.categoryID] ?? categories[Category.uncategorizedID]!,
-                    tags: outcome.tags, merchantName: outcome.merchantName, exclusion: outcome.exclusion?.reason
-                )
-            }
-
-            var preview = RulePreview(matchCount: 0, changeCount: 0, changes: [], higherRuleWinsCount: 0, setByHandCount: 0)
             var changes: [RulePreviewChange] = []
-            for row in try Self.ruleInputRows(in: db) {
-                let subject = Self.ruleSubject(row)
-                let hand = Self.handEdits(row)
-
-                if !alone.outcome(for: subject).matchedRuleIDs.isEmpty {
-                    preview.matchCount += 1
-                    let rulesOnly = ranked.outcome(for: subject)
-                    let setsCategory = probe.actions.categoryID != nil
-                    if !rulesOnly.matchedRuleIDs.contains(probe.id) || (setsCategory && rulesOnly.categoryRuleID != probe.id) {
-                        preview.higherRuleWinsCount += 1
-                    } else if setsCategory && hand.categoryID != nil {
-                        preview.setByHandCount += 1
-                    }
-                }
-
-                let was = result(before.outcome(for: subject, handEdits: hand))
-                let will = result(after.outcome(for: subject, handEdits: hand))
-                if was != will {
+            try db.inSavepoint {
+                // Sort with the current Rules first, so "before" comes from
+                // the same function as "after".
+                try Self.applyRules(in: db)
+                let before = Dictionary(uniqueKeysWithValues: try Self.listItems(in: db).map { ($0.id, SortingResult($0)) })
+                try Self.storeRule(draft, replacing: id, in: db)
+                try Self.applyRules(in: db)
+                for item in try Self.listItems(in: db) {
+                    let will = SortingResult(item)
+                    guard let was = before[item.id], was != will else { continue }
                     changes.append(RulePreviewChange(
-                        transactionID: row["id"], date: subject.date, rawDescription: subject.rawDescription,
-                        amountCents: subject.amountCents, before: was, after: will
+                        transactionID: item.id, date: item.date, rawDescription: item.rawDescription,
+                        amountCents: item.amountCents, before: was, after: will
                     ))
                 }
+                return .rollback
             }
+
             preview.changeCount = changes.count
             preview.changes = changes
                 .sorted { ($0.date, $0.transactionID) > ($1.date, $1.transactionID) }
@@ -112,5 +88,42 @@ extension LoonieTracker {
                 .map { $0 }
             return preview
         }
+    }
+
+    /// The preview's match counts: what the draft matches and what beats it,
+    /// looking at it as if it were on and applied to every Statement, in its
+    /// place in the Rule list.
+    private static func previewMatches(_ draft: RuleDraft, replacing id: String?, in db: Database) throws -> RulePreview {
+        let (proposed, draftRule) = try rules(with: draft, replacing: id, in: db)
+        var probe = draftRule
+        probe.isEnabled = true
+        probe.appliesFromStatementImport = nil
+        let alone = RulesEngine(rules: [probe])
+        let ranked = RulesEngine(rules: proposed.map { $0.id == probe.id ? probe : $0 })
+
+        var preview = RulePreview(matchCount: 0, changeCount: 0, changes: [], higherRuleWinsCount: 0, setByHandCount: 0)
+        for row in try ruleInputRows(in: db) {
+            let subject = ruleSubject(row)
+            let hand = handEdits(row)
+
+            guard !alone.outcome(for: subject).matchedRuleIDs.isEmpty else { continue }
+            preview.matchCount += 1
+            let rulesOnly = ranked.outcome(for: subject)
+            let setsCategory = probe.actions.categoryID != nil
+            if !rulesOnly.matchedRuleIDs.contains(probe.id) || (setsCategory && rulesOnly.categoryRuleID != probe.id) {
+                preview.higherRuleWinsCount += 1
+            } else if setsCategory && hand.categoryID != nil {
+                preview.setByHandCount += 1
+            }
+        }
+        return preview
+    }
+}
+
+extension SortingResult {
+    /// What the Transactions list shows for one transaction.
+    init(_ item: TransactionListItem) {
+        self.init(category: item.category, tags: item.tags, merchantName: item.merchantName,
+                  exclusion: item.exclusion?.reason)
     }
 }
