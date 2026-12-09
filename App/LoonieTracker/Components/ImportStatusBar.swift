@@ -1,3 +1,4 @@
+import LoonieCore
 import SwiftUI
 
 /// Shows each file of the current or last import: its progress, then its
@@ -40,6 +41,9 @@ private struct ImportItemRow: View {
                 Text(item.fileName).fontWeight(.semibold)
                 Text(item.message)
                     .foregroundStyle(item.kind == .failed ? Color.red : Color.secondary)
+                if case .finished(.success(.added(let statement))) = item.state {
+                    ImportReviewLinks(statement: statement)
+                }
             }
         }
     }
@@ -56,5 +60,33 @@ private struct ImportItemRow: View {
         case .skipped: Image(systemName: "equal.circle.fill").foregroundStyle(.secondary)
         case .failed: Image(systemName: "exclamationmark.octagon.fill").foregroundStyle(.red)
         }
+    }
+}
+
+/// Under an added Statement: how many of its transactions are Uncategorized,
+/// linking to them (Transactions, filtered to that Statement's
+/// Uncategorized), and Review… to Exclude any before they reach Spend.
+private struct ImportReviewLinks: View {
+    @Environment(AppModel.self) private var model
+    let statement: ImportedStatement
+    @State private var isReviewing = false
+
+    var body: some View {
+        let uncategorized = model.importReview(forStatement: statement.statementID)?.uncategorizedCount ?? 0
+        HStack(spacing: 12) {
+            if uncategorized > 0 {
+                Button("\(uncategorized) Uncategorized") { model.showUncategorized(addedByStatement: statement.statementID) }
+                    .help("Show this Statement's Uncategorized transactions")
+            } else if statement.transactionsAdded > 0 {
+                Text("None Uncategorized").foregroundStyle(.secondary)
+            }
+            if statement.transactionsAdded > 0 {
+                Button("Review…") { isReviewing = true }
+                    .help("Tick work expenses and other transactions that aren't your own spending, and Exclude them")
+            }
+        }
+        .buttonStyle(.link)
+        .font(.callout)
+        .sheet(isPresented: $isReviewing) { ImportReviewSheet(statement: statement) }
     }
 }

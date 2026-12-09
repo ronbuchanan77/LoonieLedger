@@ -147,6 +147,35 @@ final class AppModel {
         return (try? tracker?.excludedTransactions()) ?? []
     }
 
+    // MARK: Review after import and work trips
+
+    /// A filter for the Transactions screen to take up next time it shows
+    /// (set by the import result's Uncategorized link).
+    var pendingTransactionFilter: TransactionFilter?
+
+    /// What the Statement `id` added, for review after its import.
+    func importReview(forStatement id: String) -> ImportReview? {
+        _ = transactions
+        return try? tracker?.importReview(forStatement: id)
+    }
+
+    /// Opens Transactions showing the Uncategorized ones Statement `id` added.
+    func showUncategorized(addedByStatement id: String) {
+        pendingTransactionFilter = TransactionFilter(show: .uncategorized, statementID: id)
+        selectedScreen = .transactions
+    }
+
+    /// One Account's transactions from `from` through `to`, newest first.
+    func transactions(inAccount accountID: String, from: CalendarDate, to: CalendarDate) -> [TransactionListItem] {
+        _ = transactions
+        return (try? tracker?.transactions(inAccount: accountID, from: from, to: to)) ?? []
+    }
+
+    /// Excludes `ids` as Work expense with the trip name as the note.
+    func markWorkTrip(named name: String, _ ids: [String]) {
+        edit("Couldn't mark the work trip") { try $0.markWorkTrip(named: name, transactions: ids) }
+    }
+
     private func edit(_ failure: String, _ change: (LoonieTracker) throws -> Void) {
         guard let tracker else { return }
         do {

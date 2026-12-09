@@ -5,6 +5,7 @@ import SwiftUI
 /// it (you or a named Rule) and Put back.
 struct ExcludedScreen: View {
     @Environment(AppModel.self) private var model
+    @State private var isMarkingWorkTrip = false
 
     var body: some View {
         let months = model.excludedMonths()
@@ -34,6 +35,16 @@ struct ExcludedScreen: View {
             }
         }
         .navigationTitle("Excluded")
+        .toolbar {
+            ToolbarItem {
+                Button { isMarkingWorkTrip = true } label: {
+                    Label("Mark a work trip…", systemImage: "airplane")
+                }
+                .help("Exclude a trip's charges from one Account as Work expense")
+                .disabled(model.accounts.isEmpty)
+            }
+        }
+        .sheet(isPresented: $isMarkingWorkTrip) { WorkTripSheet() }
     }
 }
 
