@@ -16,6 +16,8 @@ struct CreditCardFixture {
         var amount: String? = nil
         /// Only in a USD section.
         var usdAmount: String? = nil
+        /// Prints the credit's minus as its own word just after the amount.
+        var detachedMinus = false
     }
 
     struct Section {
@@ -27,6 +29,7 @@ struct CreditCardFixture {
 
     var bankName = "Scotiabank"
     var cardName = "Scotia Momentum Visa Infinite card"
+    var accountLabel = "Account number"
     var accountNumber = "4537 XXXX XXXX 1234"
     var period = "Statement period Nov 15, 2026 - Dec 14, 2026"
     var pages: [[Section]]
@@ -51,7 +54,7 @@ struct CreditCardFixture {
             if page == 1 {
                 fixture.line(page: page, y: 40, (40, bankName))
                 fixture.line(page: page, y: 60, (40, cardName))
-                fixture.line(page: page, y: 75, (40, "Account number"), (130, accountNumber))
+                fixture.line(page: page, y: 75, (40, accountLabel), (130, accountNumber))
                 fixture.line(page: page, y: 90, (40, period))
                 fixture.line(page: page, y: 105, (40, "Previous balance"), (300, "1,234.56"))
                 y = 140
@@ -82,6 +85,7 @@ struct CreditCardFixture {
                     fixture.line(page: page, y: y, (detailsX, row.details))
                     if let amount = row.usdAmount { fixture.rightAligned(page: page, rightX: usdRight, y: y, amount) }
                     if let amount = row.amount { fixture.rightAligned(page: page, rightX: amountRight, y: y, amount) }
+                    if row.detachedMinus { fixture.line(page: page, y: y, (amountRight + 2, "-")) }
                     y += 14
                 }
                 fixture.line(page: page, y: y + 4, (detailsX, "Total"))

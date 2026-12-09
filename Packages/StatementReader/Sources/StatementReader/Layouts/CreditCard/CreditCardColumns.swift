@@ -93,11 +93,21 @@ struct CreditCardColumns {
         var detailWords: [String] = []
         var row = Row(dateText: "", details: "")
 
-        for word in line.words {
+        let words = line.words
+        var index = 0
+        while index < words.count {
+            let word = words[index]
+            index += 1
             if word.box.maxX < details.minX {
                 dateWords.append(word.text)
             } else if let cents = MoneyText.cents(word.text), let isUSD = amountColumn(for: word.box) {
-                if isUSD { row.usdCents = cents } else { row.cadCents = cents }
+                // A credit's minus may be printed as a word of its own just after the amount.
+                var signed = cents
+                if index < words.count, Self.isDetachedMinus(words[index], after: word) {
+                    signed = -abs(cents)
+                    index += 1
+                }
+                if isUSD { row.usdCents = signed } else { row.cadCents = signed }
             } else {
                 detailWords.append(word.text)
             }
@@ -111,6 +121,14 @@ struct CreditCardColumns {
     /// right, as a continuation line's do.
     func startsInDetailsColumn(_ line: TextLine) -> Bool {
         line.words.allSatisfy { $0.box.minX >= details.minX - details.height }
+    }
+
+    /// Whether a word is a lone minus sign just to the right of an amount.
+    private static func isDetachedMinus(_ word: PositionedWord, after amount: PositionedWord) -> Bool {
+        let sign = word.text.trimmingWhitespace
+        guard sign == "-" || sign == "\u{2212}" else { return false }
+        let gap = word.box.minX - amount.box.maxX
+        return gap >= -1 && gap <= amount.box.height
     }
 
     /// Whether the number sits under the USD column (true) or the CAD one
