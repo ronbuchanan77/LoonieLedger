@@ -76,6 +76,10 @@ extension LoonieTracker {
                     accountID: account.id, dateISO: transaction.date.iso,
                     amountCents: transaction.amountCents, rawDescription: transaction.rawDescription
                 ))
+                try db.execute(
+                    sql: "INSERT INTO statement_fingerprints (statement_id, fingerprint, statement_position) VALUES (?, ?, ?)",
+                    arguments: [statementID, fingerprint, position]
+                )
                 if try Bool.fetchOne(db, sql: "SELECT 1 FROM transactions WHERE import_fingerprint = ?", arguments: [fingerprint]) == true {
                     continue
                 }

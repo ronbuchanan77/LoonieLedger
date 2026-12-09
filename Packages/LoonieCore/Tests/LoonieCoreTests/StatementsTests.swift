@@ -56,6 +56,81 @@ struct StatementsTests {
         #expect(try tracker.transactions().map(\.amountCents) == [4567])
     }
 
+    // MARK: Removing one of two overlapping Statements
+
+    /// a.pdf (Jan 15 – Feb 14) and b.pdf (Feb 1 – 28) both print LOBLAWS on
+    /// Feb 3; a.pdf brought it in, so b.pdf added only IKEA.
+    private func importOverlapping(_ tracker: LoonieTracker) throws -> (a: ImportedStatement, b: ImportedStatement) {
+        let a = try #require(try tracker.importStatement(Build.statement(from: "2026-01-15", to: "2026-02-14", [
+            Build.purchase("2026-01-20", "POS Purchase COSTCO", 8800),
+            Build.purchase("2026-02-03", "POS Purchase LOBLAWS #1032", 4567),
+        ]), from: Build.file("a.pdf")).added)
+        let b = try #require(try tracker.importStatement(Build.statement(from: "2026-02-01", to: "2026-02-28", [
+            Build.purchase("2026-02-03", "POS Purchase LOBLAWS #1032", 4567),
+            Build.purchase("2026-02-20", "POS Purchase IKEA", 19999),
+        ]), from: Build.file("b.pdf")).added)
+        return (a, b)
+    }
+
+    @Test func removingAnOverlappingStatementKeepsWhatTheOtherOneAlsoPrinted() throws {
+        let tracker = try LoonieTracker.inMemory()
+        let (a, _) = try importOverlapping(tracker)
+        let before = try #require(try tracker.statements().first { $0.fileName == "a.pdf" })
+        #expect(before.transactionCount == 2)
+        #expect(before.sharedTransactionCount == 1, "Remove will keep LOBLAWS")
+        let loblaws = try tracker.transaction("POS Purchase LOBLAWS #1032")
+        try tracker.setCategory(try tracker.categoryID(named: "Shopping"), forTransaction: loblaws.id)
+        try tracker.setNote("Party food", forTransaction: loblaws.id)
+
+        try tracker.removeStatement(id: a.statementID)
+
+        #expect(Set(try tracker.transactions().map(\.rawDescription)) == ["POS Purchase LOBLAWS #1032", "POS Purchase IKEA"])
+        let kept = try tracker.transaction("POS Purchase LOBLAWS #1032")
+        #expect(kept.id == loblaws.id, "The same transaction, with what you set on it")
+        #expect(kept.category.name == "Shopping")
+        #expect(kept.note == "Party food")
+        let listed = try tracker.statements()
+        #expect(listed.map(\.fileName) == ["b.pdf"])
+        #expect(listed[0].transactionCount == 2, "b.pdf now holds LOBLAWS")
+    }
+
+    @Test func removingTheLaterOverlappingStatementRemovesOnlyWhatItAdded() throws {
+        let tracker = try LoonieTracker.inMemory()
+        let (_, b) = try importOverlapping(tracker)
+
+        try tracker.removeStatement(id: b.statementID)
+
+        #expect(Set(try tracker.transactions().map(\.rawDescription)) == ["POS Purchase COSTCO", "POS Purchase LOBLAWS #1032"])
+    }
+
+    @Test func aKeptTransactionMovesOnWhenItsNewStatementIsRemovedToo() throws {
+        let tracker = try LoonieTracker.inMemory()
+        let (a, b) = try importOverlapping(tracker)
+        try tracker.importStatement(Build.statement(from: "2026-02-02", to: "2026-02-27", [
+            Build.purchase("2026-02-03", "POS Purchase LOBLAWS #1032", 4567),
+        ]), from: Build.file("c.pdf"))
+
+        try tracker.removeStatement(id: a.statementID)
+        try tracker.removeStatement(id: b.statementID)
+
+        #expect(try tracker.transactions().map(\.rawDescription) == ["POS Purchase LOBLAWS #1032"])
+        #expect(try tracker.statements().map(\.transactionCount) == [1])
+    }
+
+    @Test func reimportingARemovedOverlappingStatementDoesNotDoubleUp() throws {
+        let tracker = try LoonieTracker.inMemory()
+        let (a, _) = try importOverlapping(tracker)
+
+        try tracker.removeStatement(id: a.statementID)
+        let again = try tracker.importStatement(Build.statement(from: "2026-01-15", to: "2026-02-14", [
+            Build.purchase("2026-01-20", "POS Purchase COSTCO", 8800),
+            Build.purchase("2026-02-03", "POS Purchase LOBLAWS #1032", 4567),
+        ]), from: Build.file("a.pdf"))
+
+        #expect(again.added?.transactionsAdded == 1)
+        #expect(try tracker.transactions().count == 3)
+    }
+
     @Test func aRemovedStatementCanBeImportedAgain() throws {
         let tracker = try LoonieTracker.inMemory()
         let february = Build.statement([Build.purchase("2026-02-03", "POS Purchase LOBLAWS #1032", 6120)])

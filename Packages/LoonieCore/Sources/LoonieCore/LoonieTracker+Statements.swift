@@ -13,6 +13,8 @@ public struct StatementListItem: Identifiable, Hashable, Sendable {
     /// Transactions this Statement brought in (not those another Statement
     /// already had).
     public var transactionCount: Int
+    /// Of those, how many another Statement also printed: Remove keeps them.
+    public var sharedTransactionCount: Int
     /// Spend of those transactions, in CAD cents.
     public var spendCents: Int
     public var importedAt: Date
@@ -61,6 +63,9 @@ extension LoonieTracker {
                 SELECT s.id, s.period_start, s.period_end, s.statement_month, s.file_name, s.imported_at,
                        a.id AS account_id, a.name AS account_name, a.account_type, a.last_four,
                        COUNT(t.id) AS transaction_count,
+                       COUNT(CASE WHEN EXISTS (SELECT 1 FROM statement_fingerprints f
+                                               WHERE f.fingerprint = t.import_fingerprint AND f.statement_id != s.id)
+                                  THEN 1 END) AS shared_transaction_count,
                        \(Spend.sumSQL()) AS spend_cents
                 FROM statements s
                 JOIN accounts a ON a.id = s.account_id
@@ -77,6 +82,7 @@ extension LoonieTracker {
                     statementMonth: StatementMonth(iso: row["statement_month"])!,
                     fileName: row["file_name"],
                     transactionCount: row["transaction_count"],
+                    sharedTransactionCount: row["shared_transaction_count"],
                     spendCents: row["spend_cents"],
                     importedAt: row["imported_at"]
                 )
@@ -84,15 +90,47 @@ extension LoonieTracker {
         }
     }
 
-    /// Removes a Statement and every transaction it brought in. The same file
-    /// can then be imported again.
+    /// Removes a Statement and the transactions it brought in that no other
+    /// Statement printed. One that an overlapping Statement also printed is
+    /// kept, with everything set on it, and moves to that Statement (the
+    /// first imported, if several). The same file can then be imported again.
     public func removeStatement(id: String) throws {
         try database.write { db in
+            let kept = try Self.moveSharedTransactions(offStatement: id, in: db)
             let releasedRefunds = try Self.releaseRefunds(ofStatement: id, in: db)
             try db.execute(sql: "DELETE FROM transactions WHERE statement_id = ?", arguments: [id])
             try db.execute(sql: "DELETE FROM statements WHERE id = ?", arguments: [id])
+            // Their Statement was imported at another time, which a "future
+            // Statements only" Rule looks at.
+            try Self.applyRules(in: db, transactionIDs: kept)
             try Self.rematchRefunds(releasedRefunds, in: db)
         }
+    }
+
+    /// Moves each transaction of `statementID` that another Statement also
+    /// printed onto that Statement, and returns their ids.
+    private static func moveSharedTransactions(offStatement statementID: String, in db: Database) throws -> [String] {
+        let moves = try Row.fetchAll(db, sql: """
+            SELECT t.id,
+                   (SELECT f.statement_id FROM statement_fingerprints f JOIN statements s ON s.id = f.statement_id
+                    WHERE f.fingerprint = t.import_fingerprint AND f.statement_id != ?1
+                    ORDER BY s.import_sequence, s.imported_at, s.id LIMIT 1) AS to_statement
+            FROM transactions t
+            WHERE t.statement_id = ?1 AND t.import_fingerprint IS NOT NULL
+            """, arguments: [statementID]
+        ).compactMap { row -> (id: String, to: String)? in
+            guard let to: String = row["to_statement"] else { return nil }
+            return (row["id"], to)
+        }
+        for move in moves {
+            try db.execute(sql: """
+                UPDATE transactions SET statement_id = ?1,
+                    statement_position = (SELECT statement_position FROM statement_fingerprints
+                                          WHERE statement_id = ?1 AND fingerprint = transactions.import_fingerprint)
+                WHERE id = ?2
+                """, arguments: [move.to, move.id])
+        }
+        return moves.map(\.id)
     }
 
     /// Which Statement Months are loaded for each Account, for the `months`

@@ -188,11 +188,11 @@ private struct AllStatementsCard: View {
             isPresented: Binding(get: { toRemove != nil }, set: { if !$0 { toRemove = nil } }),
             presenting: toRemove
         ) { statement in
-            Button("Remove \(statement.transactionCount.counted("transaction"))", role: .destructive) {
+            Button("Remove \((statement.transactionCount - statement.sharedTransactionCount).counted("transaction"))", role: .destructive) {
                 model.removeStatement(statement)
             }
         } message: { statement in
-            Text("This removes the \(statement.account.name) Statement for \(statement.periodStart.formatted) – \(statement.periodEnd.formatted) and its \(statement.transactionCount.counted("transaction")). You can import it again later.")
+            Text("This removes the \(statement.account.name) Statement for \(statement.periodStart.formatted) – \(statement.periodEnd.formatted) and its \((statement.transactionCount - statement.sharedTransactionCount).counted("transaction")).\(statement.sharedTransactionCount > 0 ? " \(statement.sharedTransactionCount.counted("transaction")) another Statement also has will stay." : "") You can import it again later.")
         }
     }
 }
