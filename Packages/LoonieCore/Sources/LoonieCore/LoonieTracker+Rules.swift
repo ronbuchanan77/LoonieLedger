@@ -67,10 +67,21 @@ extension LoonieTracker {
         try applyRules(in: db, statementID: statementID)
     }
 
-    /// Runs the Rules over stored transactions (one Statement's, or all) and
-    /// stores the results. Hand edits are read, never written.
-    static func applyRules(in db: Database, statementID: String? = nil) throws {
+    /// Runs the Rules over stored transactions (one Statement's, the given
+    /// transactions, or all) and stores the results. Hand edits are read,
+    /// never written.
+    static func applyRules(in db: Database, statementID: String? = nil, transactionIDs: [String]? = nil) throws {
         let engine = RulesEngine(rules: try loadRules(db))
+        for row in try ruleInputRows(in: db, statementID: statementID, transactionIDs: transactionIDs) {
+            try store(engine.outcome(for: ruleSubject(row), handEdits: handEdits(row)),
+                      forTransaction: row["id"], in: db)
+        }
+    }
+
+    /// What the Rules engine needs of each stored transaction (one
+    /// Statement's, the given transactions, or all): read with
+    /// `ruleSubject(_:)` and `handEdits(_:)`.
+    static func ruleInputRows(in db: Database, statementID: String? = nil, transactionIDs: [String]? = nil) throws -> [Row] {
         var sql = """
             SELECT t.id, t.normalized_merchant, t.raw_description, t.amount_cents, t.kind, t.account_id, t.txn_date,
                    s.import_sequence, t.category_id, t.is_manual_override, t.manual_merchant_name,
@@ -82,30 +93,37 @@ extension LoonieTracker {
         if let statementID {
             sql += " WHERE t.statement_id = ?"
             arguments = [statementID]
+        } else if let transactionIDs {
+            guard !transactionIDs.isEmpty else { return [] }
+            sql += " WHERE t.id IN (\(databaseQuestionMarks(count: transactionIDs.count)))"
+            arguments = StatementArguments(transactionIDs)
         }
-        for row in try Row.fetchAll(db, sql: sql, arguments: arguments) {
-            let id: String = row["id"]
-            let subject = RuleSubject(
-                merchantName: row["normalized_merchant"],
-                rawDescription: row["raw_description"],
-                amountCents: row["amount_cents"],
-                kind: TransactionKind(rawValue: row["kind"]) ?? .purchase,
-                accountID: row["account_id"],
-                date: CalendarDate(iso: row["txn_date"]) ?? CalendarDate(year: 2000, month: 1, day: 1),
-                statementImportSequence: row["import_sequence"]
-            )
-            let handEdits = HandEdits(
-                categoryID: row["is_manual_override"] ? row["category_id"] : nil,
-                merchantName: row["manual_merchant_name"],
-                tagsAdded: RuleConditionsJSON.decodeTags(row["manual_tags_added_json"]),
-                tagsRemoved: RuleConditionsJSON.decodeTags(row["manual_tags_removed_json"]),
-                exclusion: (row["manual_exclusion_reason"] as String?)
-                    .flatMap(ExclusionReason.init(rawValue:))
-                    .map { HandExclusion(reason: $0, note: row["manual_exclusion_note"]) },
-                isPutBack: row["is_manually_put_back"]
-            )
-            try store(engine.outcome(for: subject, handEdits: handEdits), forTransaction: id, in: db)
-        }
+        return try Row.fetchAll(db, sql: sql, arguments: arguments)
+    }
+
+    static func ruleSubject(_ row: Row) -> RuleSubject {
+        RuleSubject(
+            merchantName: row["normalized_merchant"],
+            rawDescription: row["raw_description"],
+            amountCents: row["amount_cents"],
+            kind: TransactionKind(rawValue: row["kind"]) ?? .purchase,
+            accountID: row["account_id"],
+            date: CalendarDate(iso: row["txn_date"]) ?? CalendarDate(year: 2000, month: 1, day: 1),
+            statementImportSequence: row["import_sequence"]
+        )
+    }
+
+    static func handEdits(_ row: Row) -> HandEdits {
+        HandEdits(
+            categoryID: row["is_manual_override"] ? row["category_id"] : nil,
+            merchantName: row["manual_merchant_name"],
+            tagsAdded: RuleConditionsJSON.decodeTags(row["manual_tags_added_json"]),
+            tagsRemoved: RuleConditionsJSON.decodeTags(row["manual_tags_removed_json"]),
+            exclusion: (row["manual_exclusion_reason"] as String?)
+                .flatMap(ExclusionReason.init(rawValue:))
+                .map { HandExclusion(reason: $0, note: row["manual_exclusion_note"]) },
+            isPutBack: row["is_manually_put_back"]
+        )
     }
 
     private static func store(_ outcome: RulesOutcome, forTransaction id: String, in db: Database) throws {
