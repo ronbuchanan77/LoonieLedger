@@ -97,6 +97,13 @@ struct SpendScreen: View {
                 .font(.title3)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
+            if let excluded = data.excluded, excluded.transactionCount > 0 {
+                Button("\(excluded.cents.formattedAsCAD) Excluded (\(excluded.transactionCount.counted("transaction"))) ›") {
+                    model.selectedScreen = .excluded
+                }
+                .buttonStyle(.link)
+                .help("Left out of Spend. Open the Excluded screen.")
+            }
         }
     }
 
@@ -152,13 +159,16 @@ struct SpendScreen: View {
                 loaded.category = try tracker.categories().first { $0.id == categoryID }
                 loaded.breakdown = try tracker.spendByMerchant(in: period, categoryID: categoryID)
                 if let merchant {
-                    loaded.transactions = try tracker.spendTransactions(in: period, categoryID: categoryID, merchant: merchant)
+                    loaded.transactions = try tracker.spendTransactions(
+                        in: period, categoryID: categoryID, merchant: merchant, includingExcluded: true
+                    )
                 }
             } else {
                 loaded.breakdown = try tracker.spendByCategory(in: period)
             }
             loaded.months = try tracker.spendByMonth(months: 12, endingWith: currentMonth, categoryID: categoryID)
             loaded.missing = try tracker.missingStatements(in: period)
+            loaded.excluded = try tracker.excludedTotal(in: period, categoryID: categoryID, merchant: merchant)
             data = loaded
         } catch {
             data.error = "Couldn't work out Spend: \(error.localizedDescription)"
@@ -179,7 +189,10 @@ private struct SpendData {
     var breakdown: SpendBreakdown?
     var months: [MonthSpend] = []
     var missing: [MissingStatement] = []
+    /// Merchant transactions, the Excluded ones included (shown crossed out).
     var transactions: [TransactionListItem] = []
+    /// What Excluding took out of what is on screen.
+    var excluded: ExcludedTotal?
     var error: String?
 }
 
@@ -394,6 +407,11 @@ private struct SidePanel: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if merchant != nil {
+                        Text("Not your own spending, like a work expense? Choose Exclude.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 6)
                         ForEach(transactions) { TransactionRow(transaction: $0) }
                     } else {
                         ForEach(breakdown?.items ?? []) { item in
@@ -414,8 +432,11 @@ private struct SidePanel: View {
 
     private var subtitle: String {
         if merchant != nil {
-            let total = transactions.reduce(0) { $0 + $1.amountCents }
-            return "\(transactions.count.counted("transaction")) · \(total.formattedAsCAD)"
+            let counted = transactions.filter { $0.exclusion == nil }
+            let total = counted.reduce(0) { $0 + $1.amountCents }
+            let excluded = transactions.count - counted.count
+            return "\(counted.count.counted("transaction")) · \(total.formattedAsCAD)"
+                + (excluded > 0 ? " · \(excluded) Excluded" : "")
         }
         return "Compared with the period before"
     }
@@ -457,6 +478,7 @@ private struct RankedRow: View {
 }
 
 private struct TransactionRow: View {
+    @Environment(AppModel.self) private var model
     let transaction: TransactionListItem
 
     var body: some View {
@@ -467,9 +489,22 @@ private struct TransactionRow: View {
                     .font(.caption).foregroundStyle(.secondary)
                 Text(transaction.rawDescription)
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                if let exclusion = transaction.exclusion {
+                    ExclusionLabel(exclusion: exclusion).padding(.top, 2)
+                }
             }
             Spacer(minLength: 8)
-            Text(transaction.amountCents.formattedAsCAD).fontWeight(.semibold).monospacedDigit()
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(transaction.amountCents.formattedAsCAD)
+                    .fontWeight(.semibold)
+                    .monospacedDigit()
+                    .crossedOut(transaction.exclusion != nil)
+                if transaction.exclusion != nil {
+                    Button("Put back") { model.putBack([transaction.id]) }.buttonStyle(.link)
+                } else {
+                    ExcludeButton(ids: [transaction.id]).buttonStyle(.link)
+                }
+            }
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 8)

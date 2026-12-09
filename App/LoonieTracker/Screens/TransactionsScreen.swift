@@ -49,7 +49,7 @@ struct TransactionsScreen: View {
                         systemImage: "sidebar.right",
                         description: Text(selection.isEmpty
                             ? "Select a transaction to see why it has its Category."
-                            : "Use Set Category above to change them all.")
+                            : "Use Set Category or Exclude above to change them all.")
                     )
                 }
             }
@@ -72,6 +72,7 @@ struct TransactionsScreen: View {
             Picker("Show", selection: $filter.show) {
                 Text("All").tag(TransactionFilter.Show.all)
                 Text("Uncategorized · \(uncategorizedCount)").tag(TransactionFilter.Show.uncategorized)
+                Text("Excluded · \(excludedCount)").tag(TransactionFilter.Show.excluded)
                 Text("Transfers").tag(TransactionFilter.Show.transfers)
             }
             .pickerStyle(.segmented)
@@ -104,6 +105,10 @@ struct TransactionsScreen: View {
         model.transactions.filter { $0.category.id == LoonieCore.Category.uncategorizedID }.count
     }
 
+    private var excludedCount: Int {
+        model.transactions.filter { $0.exclusion != nil }.count
+    }
+
     // MARK: Bulk
 
     private var bulkBar: some View {
@@ -115,6 +120,10 @@ struct TransactionsScreen: View {
                 }
             }
             .fixedSize()
+            ExcludeButton(ids: Array(selection))
+            if model.transactions.contains(where: { selection.contains($0.id) && $0.exclusion != nil }) {
+                Button("Put back") { model.putBack(Array(selection)) }
+            }
             Button("Clear selection") { selection = [] }
                 .buttonStyle(.link)
             Spacer()
@@ -133,7 +142,7 @@ struct TransactionsScreen: View {
             TableColumn("Merchant") { item in
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 4) {
-                        Text(item.merchantName)
+                        Text(item.merchantName).crossedOut(item.exclusion != nil)
                         if item.note != nil {
                             Image(systemName: "note.text").foregroundStyle(.secondary).help(item.note ?? "")
                         }
@@ -151,7 +160,13 @@ struct TransactionsScreen: View {
                 .width(min: 120, ideal: 180)
             TableColumn("Amount") { item in
                 VStack(alignment: .trailing, spacing: 1) {
-                    Text(item.amountCents.formattedAsCAD)
+                    Text(item.amountCents.formattedAsCAD).crossedOut(item.exclusion != nil)
+                    if let exclusion = item.exclusion {
+                        Text("Excluded")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .help("\(exclusion.summary). \(exclusion.by.summary).")
+                    }
                     if let original = item.originalAmount {
                         Text(original.formatted)
                             .font(.caption)

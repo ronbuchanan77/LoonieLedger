@@ -4,8 +4,8 @@ import SwiftUI
 /// One transaction in full: the bank description, its Category and why, the
 /// Rules that matched in order, and the merchant name and note to edit.
 ///
-/// Tags (#15), Exclude or Put back (#18) and Create a Rule from this… (#17)
-/// get their own sections here when those land.
+/// Exclude or Put back has its own section. Tags (#15) and Create a Rule
+/// from this… (#17) get their own sections here when those land.
 struct TransactionDetailsPanel: View {
     @Environment(AppModel.self) private var model
     let transaction: TransactionListItem
@@ -24,6 +24,7 @@ struct TransactionDetailsPanel: View {
                     Text(transaction.amountCents.formattedAsCAD)
                         .font(.title2.bold())
                         .monospacedDigit()
+                        .crossedOut(transaction.exclusion != nil)
                     Text("\(transaction.date.formatted) · \(transaction.accountName) ••\(transaction.accountLastFour)")
                         .foregroundStyle(.secondary)
                 }
@@ -52,6 +53,18 @@ struct TransactionDetailsPanel: View {
                         }
                         .buttonStyle(.link)
                     }
+                }
+            }
+
+            Section("Spend") {
+                if let exclusion = transaction.exclusion {
+                    ExclusionLabel(exclusion: exclusion)
+                    Button("Put back") { model.putBack([transaction.id]) }
+                        .buttonStyle(.link)
+                } else {
+                    Text("Counted as Spend.").foregroundStyle(.secondary)
+                    ExcludeButton(ids: [transaction.id], title: "Exclude from Spend…")
+                        .buttonStyle(.link)
                 }
             }
 

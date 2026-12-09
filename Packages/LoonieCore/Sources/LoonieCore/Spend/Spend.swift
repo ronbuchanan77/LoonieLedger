@@ -10,9 +10,21 @@
 enum Spend {
     /// An SQL condition: true when the transaction counts toward Spend.
     static func countsSQL(alias t: String = "t") -> String {
+        "(\(wouldCountSQL(alias: t)) AND \(t).is_excluded = 0)"
+    }
+
+    /// An SQL condition: true when the transaction is Excluded but would
+    /// otherwise count toward Spend. The Excluded totals add up these, so
+    /// they say how much Excluding took out of Spend.
+    static func excludedSQL(alias t: String = "t") -> String {
+        "(\(wouldCountSQL(alias: t)) AND \(t).is_excluded = 1)"
+    }
+
+    /// Counts toward Spend unless Excluded: a purchase or Refund outside the
+    /// Transfer Categories.
+    private static func wouldCountSQL(alias t: String) -> String {
         """
         (\(t).kind IN ('purchase', 'refund') \
-        AND \(t).is_excluded = 0 \
         AND COALESCE(\(t).category_id, 'uncategorized') NOT IN (SELECT id FROM categories WHERE is_transfer = 1))
         """
     }

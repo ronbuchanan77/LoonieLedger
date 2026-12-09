@@ -6,6 +6,7 @@ enum AppScreen: String, CaseIterable, Identifiable, Hashable {
     case spend
     case transactions
     case statements
+    case excluded
 
     var id: Self { self }
 
@@ -14,6 +15,7 @@ enum AppScreen: String, CaseIterable, Identifiable, Hashable {
         case .spend: "Spend"
         case .transactions: "Transactions"
         case .statements: "Statements"
+        case .excluded: "Excluded"
         }
     }
 
@@ -22,6 +24,7 @@ enum AppScreen: String, CaseIterable, Identifiable, Hashable {
         case .spend: "chart.pie"
         case .transactions: "list.bullet.rectangle"
         case .statements: "doc.on.doc"
+        case .excluded: "minus.circle"
         }
     }
 
@@ -31,6 +34,7 @@ enum AppScreen: String, CaseIterable, Identifiable, Hashable {
         case .spend: SpendScreen()
         case .transactions: TransactionsScreen()
         case .statements: StatementsScreen()
+        case .excluded: ExcludedScreen()
         }
     }
 }

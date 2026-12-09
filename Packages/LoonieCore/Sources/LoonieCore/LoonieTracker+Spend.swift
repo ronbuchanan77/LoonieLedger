@@ -179,12 +179,16 @@ extension LoonieTracker {
     }
 
     /// The transactions counted in a Category's Spend in `period` (only one
-    /// merchant's when `merchant` is given), newest first.
-    public func spendTransactions(in period: SpendPeriod, categoryID: String, merchant: String? = nil) throws -> [TransactionListItem] {
+    /// merchant's when `merchant` is given), newest first. With
+    /// `includingExcluded`, the Excluded ones that would otherwise count are
+    /// listed too, so they can be shown crossed out and put back.
+    public func spendTransactions(in period: SpendPeriod, categoryID: String, merchant: String? = nil,
+                                  includingExcluded: Bool = false) throws -> [TransactionListItem] {
         let ids = try database.read { db in
+            let counts = includingExcluded ? "(\(Spend.countsSQL()) OR \(Spend.excludedSQL()))" : Spend.countsSQL()
             var sql = """
                 SELECT t.id FROM transactions t
-                WHERE \(Spend.countsSQL()) AND \(Spend.monthSQL()) BETWEEN ? AND ? AND \(Spend.categorySQL()) = ?
+                WHERE \(counts) AND \(Spend.monthSQL()) BETWEEN ? AND ? AND \(Spend.categorySQL()) = ?
                 """
             var arguments: StatementArguments = [period.first.iso, period.last.iso, categoryID]
             if let merchant {

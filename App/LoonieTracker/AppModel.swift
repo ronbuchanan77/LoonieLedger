@@ -129,6 +129,24 @@ final class AppModel {
         edit("Couldn't save the note") { try $0.setNote(note, forTransaction: id) }
     }
 
+    // MARK: Excluding
+
+    /// Excludes every transaction in `ids` with one reason and note.
+    func exclude(_ ids: [String], reason: ExclusionReason, note: String) {
+        edit("Couldn't Exclude") { try $0.exclude(transactions: ids, reason: reason, note: note) }
+    }
+
+    /// Puts every transaction in `ids` back into Spend.
+    func putBack(_ ids: [String]) {
+        edit("Couldn't put it back") { try $0.putBack(transactions: ids) }
+    }
+
+    /// Everything Excluded, newest month first.
+    func excludedMonths() -> [ExcludedMonth] {
+        _ = transactions
+        return (try? tracker?.excludedTransactions()) ?? []
+    }
+
     private func edit(_ failure: String, _ change: (LoonieTracker) throws -> Void) {
         guard let tracker else { return }
         do {

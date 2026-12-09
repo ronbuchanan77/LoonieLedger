@@ -124,13 +124,13 @@ extension LoonieTracker {
 
     // MARK: Helpers
 
-    private static func requireTransactions(_ ids: [String], in db: Database) throws {
+    static func requireTransactions(_ ids: [String], in db: Database) throws {
         for id in ids where try Bool.fetchOne(db, sql: "SELECT 1 FROM transactions WHERE id = ?", arguments: [id]) == nil {
             throw HandEditError.unknownTransaction(id)
         }
     }
 
-    private static func updateTransactions(_ ids: [String], set assignments: String,
+    static func updateTransactions(_ ids: [String], set assignments: String,
                                            _ values: [(any DatabaseValueConvertible)?], in db: Database) throws {
         guard !ids.isEmpty else { return }
         var arguments = StatementArguments(values)
@@ -141,7 +141,7 @@ extension LoonieTracker {
         )
     }
 
-    private static func trimmedOrNil(_ text: String?) -> String? {
+    static func trimmedOrNil(_ text: String?) -> String? {
         guard let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
         return trimmed
     }
