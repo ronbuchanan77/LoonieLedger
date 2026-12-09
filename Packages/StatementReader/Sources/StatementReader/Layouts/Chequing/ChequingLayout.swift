@@ -17,7 +17,7 @@ enum ChequingLayout: StatementLayout {
 
     static func read(_ text: StatementText) throws(CouldNotBeRead) -> ReadStatement {
         guard let period = text.statementPeriod else { throw .missingStatementPeriod }
-        guard let lastFour = accountLastFour(text) else { throw .missingAccountNumber }
+        guard let lastFour = text.accountLastFour else { throw .missingAccountNumber }
 
         let lines = text.lines
         var entries = TableEntries(periodStart: period.start, periodEnd: period.end)
@@ -46,17 +46,6 @@ enum ChequingLayout: StatementLayout {
             periodEnd: period.end,
             transactions: entries.transactions
         )
-    }
-
-    /// The last four digits on the "Account number" line.
-    private static func accountLastFour(_ text: StatementText) -> String? {
-        for line in text.lines {
-            let lowered = line.text.lowercased()
-            guard let range = lowered.firstRange(of: "account number") ?? lowered.firstRange(of: "account no") else { continue }
-            let digits = lowered[range.upperBound...].filter(\.isASCIIDigit)
-            if digits.count >= 4 { return String(digits.suffix(4)) }
-        }
-        return nil
     }
 
     /// The product name printed above the account number, e.g. "Basic Bank Account".
