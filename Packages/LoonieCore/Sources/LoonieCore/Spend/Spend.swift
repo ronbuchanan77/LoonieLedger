@@ -21,11 +21,12 @@ enum Spend {
     }
 
     /// Counts toward Spend unless Excluded: a purchase or Refund outside the
-    /// Transfer Categories.
+    /// Transfer Categories (for a matched Refund, its purchase's Category).
+    /// Cash Back is never counted.
     private static func wouldCountSQL(alias t: String) -> String {
         """
         (\(t).kind IN ('purchase', 'refund') \
-        AND COALESCE(\(t).category_id, 'uncategorized') NOT IN (SELECT id FROM categories WHERE is_transfer = 1))
+        AND \(categorySQL(alias: t)) NOT IN (SELECT id FROM categories WHERE is_transfer = 1))
         """
     }
 
@@ -35,14 +36,21 @@ enum Spend {
     }
 
     /// An SQL expression for the calendar month (`YYYY-MM`) a transaction's
-    /// Spend counts in: the month of its own date. (When Refunds are matched
-    /// to their purchase, #20, a matched Refund counts in the purchase's month.)
+    /// Spend counts in: the month of its own date, or for a matched Refund
+    /// the month of the purchase it is matched to.
     static func monthSQL(alias t: String = "t") -> String {
-        "substr(\(t).txn_date, 1, 7)"
+        """
+        COALESCE((SELECT substr(rp.txn_date, 1, 7) FROM transactions rp WHERE rp.id = \(t).refund_of_transaction_id), \
+        substr(\(t).txn_date, 1, 7))
+        """
     }
 
-    /// An SQL expression for the Category id a transaction's Spend counts in.
+    /// An SQL expression for the Category id a transaction's Spend counts in:
+    /// its own, or for a matched Refund its purchase's.
     static func categorySQL(alias t: String = "t") -> String {
-        "COALESCE(\(t).category_id, 'uncategorized')"
+        """
+        COALESCE((SELECT COALESCE(rp.category_id, 'uncategorized') FROM transactions rp \
+        WHERE rp.id = \(t).refund_of_transaction_id), COALESCE(\(t).category_id, 'uncategorized'))
+        """
     }
 }

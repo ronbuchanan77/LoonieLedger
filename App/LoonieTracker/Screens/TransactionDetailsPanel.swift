@@ -68,6 +68,8 @@ struct TransactionDetailsPanel: View {
                 }
             }
 
+            RefundSection(transaction: transaction)
+
             Section("Rules that matched, in order") {
                 if let why, !why.matchedRules.isEmpty {
                     ForEach(Array(why.matchedRules.enumerated()), id: \.offset) { index, rule in

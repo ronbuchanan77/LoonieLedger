@@ -16,6 +16,7 @@ enum Migrations {
         .v3CategoriesRulesTags,
         .v4StarterRules,
         .v6TransactionNotes,
+        .v9RefundMatches,
     ]
 
     static var migrator: DatabaseMigrator {

@@ -8,6 +8,8 @@ public struct TransactionFilter: Hashable, Sendable {
         case uncategorized
         case transfers
         case excluded
+        /// The Unmatched Refund to-do (see `unmatchedRefunds()`).
+        case unmatchedRefunds
     }
 
     /// Matched against the merchant name, bank description, amount and
@@ -31,12 +33,14 @@ extension LoonieTracker {
     /// The transactions that pass `filter`, newest first.
     public func transactions(matching filter: TransactionFilter) throws -> [TransactionListItem] {
         let search = SearchText(filter.search)
+        let unmatchedRefunds = filter.show == .unmatchedRefunds ? Set(try unmatchedRefunds().map(\.id)) : []
         return try transactions().filter { item in
             switch filter.show {
             case .all: break
             case .uncategorized: guard item.category.id == Category.uncategorizedID else { return false }
             case .transfers: guard item.category.isTransfer else { return false }
             case .excluded: guard item.exclusion != nil else { return false }
+            case .unmatchedRefunds: guard unmatchedRefunds.contains(item.id) else { return false }
             }
             if let accountID = filter.accountID, item.accountID != accountID { return false }
             if let categoryID = filter.categoryID, item.category.id != categoryID { return false }
