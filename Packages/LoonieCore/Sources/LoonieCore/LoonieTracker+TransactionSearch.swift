@@ -21,14 +21,17 @@ public struct TransactionFilter: Hashable, Sendable {
     public var categoryID: String?
     /// A Tag name (with or without `#`). Nil: any Tags or none.
     public var tag: String?
+    /// Only the transactions this Statement added (an import's). Nil: every Statement.
+    public var statementID: String?
 
     public init(search: String = "", show: Show = .all, accountID: String? = nil, categoryID: String? = nil,
-                tag: String? = nil) {
+                tag: String? = nil, statementID: String? = nil) {
         self.search = search
         self.show = show
         self.accountID = accountID
         self.categoryID = categoryID
         self.tag = tag
+        self.statementID = statementID
     }
 }
 
@@ -36,6 +39,9 @@ extension LoonieTracker {
     /// The transactions that pass `filter`, newest first.
     public func transactions(matching filter: TransactionFilter) throws -> [TransactionListItem] {
         let search = SearchText(filter.search)
+        let statementIDs = try filter.statementID.map { id in
+            try database.read { db in try Self.transactionIDs(addedByStatement: id, in: db) }
+        }
         return try transactions().filter { item in
             switch filter.show {
             case .all: break
@@ -46,6 +52,7 @@ extension LoonieTracker {
             if let accountID = filter.accountID, item.accountID != accountID { return false }
             if let categoryID = filter.categoryID, item.category.id != categoryID { return false }
             if let tag = filter.tag.map(TagName.cleaned), !item.tags.contains(tag) { return false }
+            if let statementIDs, !statementIDs.contains(item.id) { return false }
             return search.matches(item)
         }
     }

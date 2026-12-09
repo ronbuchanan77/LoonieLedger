@@ -33,6 +33,8 @@ struct TransactionsScreen: View {
             }
         }
         .navigationTitle("Transactions")
+        .onAppear(perform: takePendingFilter)
+        .onChange(of: model.pendingTransactionFilter) { takePendingFilter() }
         .onChange(of: filter) {
             // Never act on rows the filters now hide.
             selection.formIntersection(model.transactions(matching: filter).map(\.id))
@@ -96,10 +98,30 @@ struct TransactionsScreen: View {
             }
             .fixedSize()
 
+            if let statementID = filter.statementID {
+                Button {
+                    filter.statementID = nil
+                } label: {
+                    Label("From \(statementName(statementID))", systemImage: "xmark.circle.fill")
+                }
+                .help("Show transactions from every Statement")
+            }
+
             Spacer()
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+    }
+
+    /// Takes up a filter set elsewhere (the import result's Uncategorized link).
+    private func takePendingFilter() {
+        guard let pending = model.pendingTransactionFilter else { return }
+        filter = pending
+        model.pendingTransactionFilter = nil
+    }
+
+    private func statementName(_ id: String) -> String {
+        model.statements.first { $0.id == id }?.fileName ?? "one Statement"
     }
 
     private var uncategorizedCount: Int {
