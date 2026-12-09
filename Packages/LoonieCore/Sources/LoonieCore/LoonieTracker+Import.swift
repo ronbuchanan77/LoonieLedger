@@ -52,6 +52,7 @@ extension LoonieTracker {
                                 transaction.originalAmount?.cents, transaction.originalAmount?.currency]
                 )
             }
+            try Self.sortImportedStatement(statementID, in: db)
             return ImportedStatement(
                 statementID: statementID,
                 account: account,
