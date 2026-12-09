@@ -253,7 +253,7 @@ struct SpendTests {
 
         let missing = try tracker.missingStatements(in: SpendPeriod(range: .last3Months, endingWith: Self.month("2026-03")))
 
-        #expect(missing.map(\.account.name) == ["Basic Bank Account", "Scotia Momentum Visa", "Scotia Momentum Visa"])
+        #expect(missing.map(\.account.name) == [Build.chequing.name, Build.visa.name, Build.visa.name])
         #expect(missing.map(\.month) == ["2026-02", "2026-01", "2026-02"].map(Self.month))
         #expect(try tracker.missingStatements(in: .month(Self.month("2026-03"))).isEmpty)
     }
