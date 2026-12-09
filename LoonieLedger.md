@@ -81,10 +81,14 @@ Allow users to automate categorization and tagging with predictable, transparent
 * **Execution Order & Short-Circuiting:**
   * Rules execute in user-defined priority order (drag-to-reorder list).
   * Each rule has a `"Stop processing further rules"` toggle so specific merchant rules override broad keyword rules.
+  * Within one pass, the first matching Rule that sets a Category wins; Tags from every matching Rule add up; the first rename and the first Exclude win.
+  * Each Rule can be switched off without deleting it.
+  * A Category, Tag or Exclusion the user set by hand is never overwritten when Rules re-run.
   * Store `matched_rule_id` on every auto-tagged transaction so the user can inspect *why* a transaction was categorized a certain way.
 * **Starter Rules:** The app ships a set of Starter Rules, added once on first launch. They live in the same list as user-created Rules, with the same abilities to edit, reorder and delete. App updates never change the user's Rules. An optional "Add missing Starter Rules" action restores deleted ones without overwriting edits.
 * **Workflow Accelerators:**
-  * **"Create Rule from Transaction":** Clicking a button on any edited transaction pre-fills a new rule from that transaction's merchant and category/tags.
+  * **"Create Rule from Transaction":** Clicking a button on any edited transaction pre-fills a new rule from that transaction's merchant and category/tags. After the user changes a transaction's Category by hand, the app offers "Do the same for every <merchant>?" which opens this pre-filled Rule.
+  * **Merchants with no Rule:** the Rules screen lists merchants whose transactions are Uncategorized, each with **Create Rule…**.
   * **Historical Dry-Run Preview:** Before saving a new or edited rule, show a preview count and sample list of existing non-overridden transactions that will change, with a checkbox to *"Apply retroactively to matching history."*
 
 ---
@@ -127,6 +131,13 @@ The app opens on **Spend**. The design was chosen by prototype (`prototypes/dash
 * Tabs **Needs a look**, **Handled** and **All**; filter by Alert type; grouped by month, last 12 months.
 * Handled Alerts show what happened and when ("Dismissed Apr 30", "New price accepted Feb 12", "Refunded Apr 3") with **Reopen** and **Inspect**.
 * **Settled by a Refund:** when a Refund fully covers a purchase with an open Possible duplicate or Unusual expense Alert, the Alert moves to Handled as "Refunded" automatically. Totals are recalculated, so Category spike Alerts that no longer hold are withdrawn.
+
+### 3.9 Transactions Screen
+* Every transaction, newest first, with search (merchant, bank description, #tag, amount) and filters: All / Uncategorized / Excluded / Transfers, Account, Category and Tag.
+* Each row shows the Category as an editable picker, with whether it came from a Rule, from the user, or from no Rule.
+* **Tags summary:** one card per Tag with its Spend and transaction count; tapping one filters to it. A Tag can be renamed everywhere (transactions and Rules) or removed from all transactions.
+* **Bulk edit:** select rows, then Set Category, Add a Tag, or Exclude.
+* **Transaction details panel:** bank description, Category and why it has it (link to the Rule, or "You set this" with a reset), Tags (add, remove, suggestions), Exclude / Put back, the Rules that matched in order, and **Create a Rule from this…**.
 
 ### 3.8 Excluded Screen
 * Totals per Exclusion Reason; **Mark a work trip** (Account, From, To, trip name, tick, Exclude together); every Excluded transaction grouped by month with who Excluded it (the user or a named Rule) and **Put back**.

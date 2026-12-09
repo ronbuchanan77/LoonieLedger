@@ -37,3 +37,11 @@ New requirement: work expenses and other reimbursed charges must be left out of 
 - **Afterwards:** "Exclude…" on any transaction in the merchant list, with a reason.
 - **Excluded page:** totals per reason, "Mark a work trip" (Account + dates → tick → Exclude together), and every Excluded transaction with Put back.
 - Spend shows the Excluded total for what you're looking at.
+
+## Round 5: Transactions, Tags and Rules
+
+The Rules really run in the prototype: editing, reordering or switching one off changes Categories, Tags, Exclusions and every Spend total.
+
+- **Transactions** (`#transactions`): Tags summary cards, search and filters, Category picker on each row, bulk edit, and a details panel with Tags and "why it has this Category". Changing a Category offers "Create a Rule…".
+- **Rules** (`#rules`): ordered list with up/down arrows and on/off switches, Starter badges, match counts, merchants with no Rule yet, and an editor with conditions (all/any), actions (Category, Tags, rename, Exclude, stop), "apply to already imported" and a live preview of what would change.
+- The Starter Rules are generated from the sample data and reproduce its Categories exactly; three merchants are left Uncategorized on purpose.
