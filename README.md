@@ -77,3 +77,7 @@ open -n build/release/Build/Products/Release/LoonieTracker.app --args -databaseP
 ```
 
 `-databasePath` opens that database instead of the one in Application Support; `-screen` (`spend`, `transactions`, `rules`, `statements`, `excluded`) picks the first screen.
+
+## License
+
+[MIT](LICENSE)
