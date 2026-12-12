@@ -40,10 +40,18 @@ final class AppModel {
         reload()
     }
 
-    /// Opens the database in Application Support.
+    /// Opens the database in Application Support, or the one given with the
+    /// `-databasePath <file>` launch argument, starting on the screen given
+    /// with `-screen <name>` if there is one (for demos and screenshots).
     static func launch() -> AppModel {
         do {
-            return AppModel(tracker: try LoonieTracker(databaseAt: LoonieTracker.defaultDatabaseURL()))
+            let url = try UserDefaults.standard.string(forKey: "databasePath")
+                .map { URL(fileURLWithPath: $0) } ?? LoonieTracker.defaultDatabaseURL()
+            let model = AppModel(tracker: try LoonieTracker(databaseAt: url))
+            if let screen = UserDefaults.standard.string(forKey: "screen").flatMap(AppScreen.init(rawValue:)) {
+                model.selectedScreen = screen
+            }
+            return model
         } catch {
             return AppModel(tracker: nil, launchError: "LoonieTracker couldn't open its database: \(error.localizedDescription)")
         }
