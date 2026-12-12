@@ -54,7 +54,8 @@ struct SpendScreen: View {
                         isDrilledIn: categoryID != nil,
                         merchant: merchant,
                         transactions: data.transactions,
-                        choose: choose
+                        choose: choose,
+                        move: moveMerchant
                     )
                     .frame(width: 300, height: 464)
                 }
@@ -162,6 +163,16 @@ struct SpendScreen: View {
         } else {
             merchant = merchant == item.id ? nil : item.id
         }
+    }
+
+    /// Moves every transaction of a merchant on screen (this period and
+    /// Category) to another Category, Excluded ones included.
+    private func moveMerchant(_ item: SpendItem, to newCategoryID: String) {
+        guard let tracker = model.tracker, let categoryID, newCategoryID != categoryID,
+              let ids = try? tracker.spendTransactions(in: period, categoryID: categoryID, merchant: item.id,
+                                                       includingExcluded: true).map(\.id) else { return }
+        if merchant == item.id { merchant = nil }
+        model.setCategoryByHand(newCategoryID, for: ids)
     }
 
     private func chooseMonth(_ month: StatementMonth) {
@@ -408,6 +419,8 @@ private struct SidePanel: View {
     let merchant: String?
     let transactions: [TransactionListItem]
     let choose: (SpendItem) -> Void
+    /// Moves a merchant's transactions to another Category (drilled in only).
+    let move: (SpendItem, String) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -428,7 +441,7 @@ private struct SidePanel: View {
                         ForEach(transactions) { TransactionRow(transaction: $0) }
                     } else {
                         ForEach(breakdown?.items ?? []) { item in
-                            RankedRow(item: item) { choose(item) }
+                            RankedRow(item: item, move: isDrilledIn ? { move(item, $0) } : nil) { choose(item) }
                         }
                     }
                 }
@@ -456,9 +469,23 @@ private struct SidePanel: View {
 
 private struct RankedRow: View {
     let item: SpendItem
+    /// For a merchant row: moves its transactions to the chosen Category.
+    var move: ((String) -> Void)?
     let action: () -> Void
+    @State private var isNaming = false
 
     var body: some View {
+        HStack(spacing: 0) {
+            mainButton
+            if let move { MoveToCategoryMenu(move: move) { isNaming = true } }
+        }
+        .contextMenu {
+            if let move { MoveToCategoryMenuItems(move: move) { isNaming = true } }
+        }
+        .newCategoryPrompt(isPresented: $isNaming) { move?($0.id) }
+    }
+
+    private var mainButton: some View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Circle().fill(Color(hex: item.colorHex)).frame(width: 10, height: 10)
@@ -507,6 +534,9 @@ private struct TransactionRow: View {
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) {
+                CategoryPicker(transaction: transaction)
+                    .controlSize(.small)
+                    .frame(maxWidth: 130)
                 Text(transaction.amountCents.formattedAsCAD)
                     .fontWeight(.semibold)
                     .monospacedDigit()

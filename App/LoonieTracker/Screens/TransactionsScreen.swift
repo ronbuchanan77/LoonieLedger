@@ -9,6 +9,7 @@ struct TransactionsScreen: View {
     @State private var filter = TransactionFilter()
     @State private var selection: Set<String> = []
     @State private var isShowingDetails = true
+    @State private var isNamingCategoryForSelection = false
 
     var body: some View {
         let listed = model.transactions(matching: filter)
@@ -42,7 +43,6 @@ struct TransactionsScreen: View {
                 } else {
                     TagsSummary(selectedTag: $filter.tag)
                     filterBar
-                    if let offer = model.teachingOffer { TeachingOfferBar(offer: offer) }
                     if selection.count > 1 { bulkBar }
                     Group {
                         if listed.isEmpty {
@@ -165,10 +165,15 @@ struct TransactionsScreen: View {
             Text("\(selection.count) selected").bold()
             Menu("Set Category") {
                 ForEach(model.categories) { category in
-                    Button(category.name) { model.setCategory(category.id, for: Array(selection)) }
+                    Button(category.name) { model.setCategoryByHand(category.id, for: Array(selection)) }
                 }
+                Divider()
+                Button("New Category…") { isNamingCategoryForSelection = true }
             }
             .fixedSize()
+            .newCategoryPrompt(isPresented: $isNamingCategoryForSelection) { category in
+                model.setCategoryByHand(category.id, for: Array(selection))
+            }
             AddTagMenu(ids: Array(selection))
             ExcludeButton(ids: Array(selection))
             if model.transactions.contains(where: { selection.contains($0.id) && $0.exclusion != nil }) {
@@ -257,27 +262,6 @@ struct TransactionsScreen: View {
     }
 }
 
-/// "You moved X to Y. Do the same for every X?" after a hand Category change.
-private struct TeachingOfferBar: View {
-    @Environment(AppModel.self) private var model
-    let offer: TeachingOffer
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "wand.and.stars").foregroundStyle(.tint)
-            Text("You moved **\(offer.merchantName)** to **\(offer.categoryName)**. Do the same for every \(offer.merchantName), now and in future Statements?")
-                .lineLimit(2)
-            Spacer()
-            Button("Create a Rule…") { model.acceptTeachingOffer() }
-                .buttonStyle(.borderedProminent)
-            Button("Just this one") { model.dismissTeachingOffer() }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.accentSoft))
-    }
-}
-
 /// A row's Category, changeable in place, with where it came from beneath.
 private struct RowCategoryPicker: View {
     @Environment(AppModel.self) private var model
@@ -303,16 +287,22 @@ private struct RowCategoryPicker: View {
 }
 
 /// Picks a transaction's Category; choosing one sets it by hand and offers
-/// "Do the same for every <merchant>?".
+/// "Do the same for every <merchant>?". "New Category…" adds one by name
+/// and puts the transaction in it.
 struct CategoryPicker: View {
     @Environment(AppModel.self) private var model
     let transaction: TransactionListItem
+    @State private var isNaming = false
 
     var body: some View {
         Picker("Category", selection: Binding(
             get: { transaction.category.id },
             set: { newID in
-                if newID != transaction.category.id { model.setCategoryByHand(newID, forTransaction: transaction.id) }
+                if newID == newCategoryTag {
+                    isNaming = true
+                } else if newID != transaction.category.id {
+                    model.setCategoryByHand(newID, for: [transaction.id])
+                }
             }
         )) {
             ForEach(model.categories) { category in
@@ -323,7 +313,12 @@ struct CategoryPicker: View {
                 }
                 .tag(category.id)
             }
+            Divider()
+            Text("New Category…").tag(newCategoryTag)
         }
         .labelsHidden()
+        .newCategoryPrompt(isPresented: $isNaming) { category in
+            model.setCategoryByHand(category.id, for: [transaction.id])
+        }
     }
 }
