@@ -2,16 +2,14 @@ import LoonieCore
 import SwiftUI
 
 /// The Rules in the order they run, each with its summary, match count,
-/// Starter badge and on/off switch; drag to reorder. Above them, the
-/// merchants no Rule matches yet. Selecting a Rule (or New Rule) opens the
-/// editor with its live preview beside the list.
+/// Starter badge and on/off switch; drag to reorder. Selecting a Rule (or
+/// New Rule) opens the editor with its live preview beside the list.
 struct RulesScreen: View {
     @Environment(AppModel.self) private var model
     @State private var ruleToDelete: Rule?
 
     var body: some View {
         let rules = model.ruleList()
-        let unmatched = model.unmatchedMerchants()
         let missingStarters = model.deletedStarterRuleCount()
         HStack(spacing: 0) {
         VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
@@ -40,9 +38,6 @@ struct RulesScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
             stats
         List(selection: selection(rules)) {
-            if !unmatched.isEmpty {
-                UnmatchedMerchantsSection(merchants: unmatched)
-            }
             Section {
                 ForEach(Array(rules.enumerated()), id: \.element.id) { index, item in
                     RuleRow(item: item, position: index + 1)
@@ -152,38 +147,5 @@ private struct RuleRow: View {
                 .monospacedDigit()
         }
         .padding(.vertical, 3)
-    }
-}
-
-/// The merchants no Rule matches yet, with their transaction count and
-/// Spend, each with Create Rule… filled in from it.
-private struct UnmatchedMerchantsSection: View {
-    @Environment(AppModel.self) private var model
-    let merchants: [UnmatchedMerchant]
-    @State private var isShowingAll = false
-
-    private let shownAtFirst = 8
-
-    var body: some View {
-        Section {
-            ForEach(isShowingAll ? merchants : Array(merchants.prefix(shownAtFirst))) { merchant in
-                HStack {
-                    Text(merchant.merchantName).fontWeight(.semibold)
-                    Spacer()
-                    Text("\(merchant.transactionCount) transaction\(merchant.transactionCount == 1 ? "" : "s") · \(merchant.spendCents.formattedAsCAD)")
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                    Button("Create Rule…") { model.createRule(forMerchant: merchant.merchantName) }
-                }
-            }
-            if merchants.count > shownAtFirst {
-                Button(isShowingAll ? "Show fewer" : "Show all \(merchants.count)") { isShowingAll.toggle() }
-                    .buttonStyle(.link)
-            }
-        } header: {
-            Text("No Rule matches these merchants yet")
-        } footer: {
-            Text("Make a Rule once and every future Statement is sorted for you.")
-        }
     }
 }
