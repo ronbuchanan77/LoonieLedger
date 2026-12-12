@@ -9,41 +9,51 @@ struct ExcludedScreen: View {
 
     var body: some View {
         let months = model.excludedMonths()
-        Group {
+        VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
+            PageHeader(title: "Excluded") {
+                Button { isMarkingWorkTrip = true } label: {
+                    Label("Mark a work trip…", systemImage: "airplane")
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .help("Exclude a trip's charges from one Account as Work expense")
+                .disabled(model.accounts.isEmpty)
+            }
             if months.isEmpty {
                 ContentUnavailableView(
                     "Nothing Excluded",
                     systemImage: "minus.circle",
                     description: Text("Exclude transactions that aren't your own spending, such as work expenses you get paid back for, from Spend or Transactions.")
                 )
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 40)
+                .cardBackground()
             } else {
-                List {
-                    Text("Transactions that aren't your own spending. They are left out of Spend. Put any back at any time.")
-                        .foregroundStyle(.secondary)
-                    ForEach(months, id: \.month) { month in
-                        Section {
-                            ForEach(month.transactions) { ExcludedRow(transaction: $0) }
-                        } header: {
-                            HStack {
-                                Text(month.month.monthAndYear)
-                                Spacer()
-                                Text(month.totalCents.formattedAsCAD).monospacedDigit()
+                Text("Transactions that aren't your own spending. They are left out of Spend. Put any back at any time.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.muted)
+                ScrollView {
+                    LazyVStack(spacing: Theme.sectionSpacing) {
+                        ForEach(months, id: \.month) { month in
+                            Card(spacing: 8) {
+                                HStack {
+                                    Text(month.month.monthAndYear)
+                                    Spacer()
+                                    Text(month.totalCents.formattedAsCAD).monospacedDigit()
+                                }
+                                .font(.system(size: 15, weight: .semibold))
+                                ForEach(month.transactions) { transaction in
+                                    Divider().overlay(Theme.border)
+                                    ExcludedRow(transaction: transaction)
+                                }
                             }
                         }
                     }
                 }
             }
         }
+        .pageLayout()
         .navigationTitle("Excluded")
-        .toolbar {
-            ToolbarItem {
-                Button { isMarkingWorkTrip = true } label: {
-                    Label("Mark a work trip…", systemImage: "airplane")
-                }
-                .help("Exclude a trip's charges from one Account as Work expense")
-                .disabled(model.accounts.isEmpty)
-            }
-        }
         .sheet(isPresented: $isMarkingWorkTrip) { WorkTripSheet() }
     }
 }

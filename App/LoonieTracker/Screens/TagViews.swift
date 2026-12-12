@@ -21,7 +21,7 @@ struct TagChip: View {
         .font(.caption)
         .padding(.horizontal, 7)
         .padding(.vertical, 2)
-        .background(Capsule().fill(.quaternary))
+        .background(Capsule().fill(Theme.track))
     }
 }
 
@@ -54,8 +54,6 @@ struct TagsSummary: View {
                 }
                 if let tag = selectedTag { selectedTagBar(tag) }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
             .confirmationDialog(
                 "Remove #\(confirmingDelete ?? "") from all transactions?",
                 isPresented: Binding(get: { confirmingDelete != nil }, set: { if !$0 { confirmingDelete = nil } })
@@ -90,11 +88,11 @@ struct TagsSummary: View {
             .frame(minWidth: 110, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 8)
-                    .fill(isSelected ? AnyShapeStyle(Color.accentColor.opacity(0.18)) : AnyShapeStyle(.quaternary.opacity(0.6)))
+                    .fill(isSelected ? Theme.accentSoft : Theme.surface)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(isSelected ? Color.accentColor : .clear)
+                    .strokeBorder(isSelected ? Theme.accent : Theme.border)
             )
         }
         .buttonStyle(.plain)
@@ -120,7 +118,7 @@ struct TagsSummary: View {
                 .buttonStyle(.link)
                 Button("Remove from all transactions") { confirmingDelete = tag }
                     .buttonStyle(.link)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Theme.bad)
                 Button("Show all") { selectedTag = nil }
                     .buttonStyle(.link)
             }

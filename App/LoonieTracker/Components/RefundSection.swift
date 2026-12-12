@@ -26,7 +26,7 @@ struct RefundSection: View {
         case .unmatched:
             Section("Refund") {
                 Label("Unmatched Refund", systemImage: "exclamationmark.circle")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.warn)
                 Text("No purchase found for it, so it lowers Spend in its own month and Category.")
                     .foregroundStyle(.secondary)
                 RefundMatchActions(refundID: transaction.id, isMatched: false)

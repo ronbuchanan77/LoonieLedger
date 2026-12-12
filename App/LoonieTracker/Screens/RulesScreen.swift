@@ -13,12 +13,33 @@ struct RulesScreen: View {
         let rules = model.ruleList()
         let unmatched = model.unmatchedMerchants()
         let missingStarters = model.deletedStarterRuleCount()
-        List(selection: selection(rules)) {
-            Section {
-                Text("Rules sort transactions as each Statement is imported. They run from the top down: the first Rule that sets a Category wins, and Tags from every matching Rule add up. Starter Rules came with the app and are yours to edit, reorder or delete.")
-                    .foregroundStyle(.secondary)
-                stats
+        HStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
+            PageHeader(title: "Rules") {
+                if missingStarters > 0 {
+                    Button("Add back \(missingStarters) Starter Rule\(missingStarters == 1 ? "" : "s")") {
+                        model.addBackStarterRules()
+                    }
+                    .controlSize(.large)
+                    .help("Restores the Starter Rules you deleted, at the bottom. Rules you changed are left alone.")
+                }
+                Button {
+                    model.openNewRuleEditor(RuleDraft(
+                        name: "", conditions: [.merchantName(.contains([""]))], actions: RuleActions()
+                    ))
+                } label: {
+                    Label("New Rule", systemImage: "plus")
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .help("New Rules go at the top of the list")
             }
+            Text("Rules sort transactions as each Statement is imported. They run from the top down: the first Rule that sets a Category wins, and Tags from every matching Rule add up. Starter Rules came with the app and are yours to edit, reorder or delete.")
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            stats
+        List(selection: selection(rules)) {
             if !unmatched.isEmpty {
                 UnmatchedMerchantsSection(merchants: unmatched)
             }
@@ -44,36 +65,21 @@ struct RulesScreen: View {
                 Text("\(rules.count) Rule\(rules.count == 1 ? "" : "s"), in the order they run. Drag to reorder.")
             }
         }
+        .scrollContentBackground(.hidden)
+        .padding(8)
+        .cardBackground()
+        }
+        .pageLayout()
+
+        if let request = model.ruleEditor {
+            RuleEditor(request: request) { ruleToDelete = $0 }
+                .id(request.id)
+                .frame(width: 380)
+                .cardBackground()
+                .padding([.top, .trailing, .bottom], Theme.pagePadding)
+        }
+        }
         .navigationTitle("Rules")
-        .toolbar {
-            if missingStarters > 0 {
-                ToolbarItem {
-                    Button("Add back \(missingStarters) Starter Rule\(missingStarters == 1 ? "" : "s")") {
-                        model.addBackStarterRules()
-                    }
-                    .help("Restores the Starter Rules you deleted, at the bottom. Rules you changed are left alone.")
-                }
-            }
-            ToolbarItem {
-                Button {
-                    model.openNewRuleEditor(RuleDraft(
-                        name: "", conditions: [.merchantName(.contains([""]))], actions: RuleActions()
-                    ))
-                } label: {
-                    Label("New Rule", systemImage: "plus")
-                }
-                .help("New Rules go at the top of the list")
-            }
-        }
-        .inspector(isPresented: isEditing) {
-            Group {
-                if let request = model.ruleEditor {
-                    RuleEditor(request: request) { ruleToDelete = $0 }
-                        .id(request.id)
-                }
-            }
-            .inspectorColumnWidth(min: 360, ideal: 420, max: 560)
-        }
         .confirmationDialog(
             "Delete “\(ruleToDelete?.name ?? "")”?",
             isPresented: Binding(get: { ruleToDelete != nil }, set: { if !$0 { ruleToDelete = nil } }),
@@ -99,34 +105,16 @@ struct RulesScreen: View {
         )
     }
 
-    private var isEditing: Binding<Bool> {
-        Binding(get: { model.ruleEditor != nil }, set: { if !$0 { model.closeRuleEditor() } })
-    }
-
     private var stats: some View {
         let all = model.transactions
         let byRule = all.filter { if case .rule = $0.categorySource { true } else { false } }.count
         let byHand = all.filter { $0.categorySource == .setByHand }.count
         let uncategorized = all.filter { $0.category.id == LoonieCore.Category.uncategorizedID }.count
-        return HStack(spacing: 24) {
-            Stat(title: "Categorized by a Rule", value: "\(byRule) of \(all.count)")
-            Stat(title: "Categorized by you", value: "\(byHand)")
-            Stat(title: "Uncategorized", value: "\(uncategorized)", isAttention: uncategorized > 0)
-        }
-        .padding(.vertical, 4)
-    }
-}
-
-private struct Stat: View {
-    let title: String
-    let value: String
-    var isAttention = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.title3.bold()).monospacedDigit()
-                .foregroundStyle(isAttention ? Color.orange : Color.primary)
+        return StatRow {
+            StatCard(title: "Categorized by a Rule", value: "\(byRule) of \(all.count)") { EmptyView() }
+            StatCard(title: "Categorized by you", value: "\(byHand)") { EmptyView() }
+            StatCard(title: "Uncategorized", value: "\(uncategorized)",
+                     valueColor: uncategorized > 0 ? Theme.warn : Theme.ink) { EmptyView() }
         }
     }
 }
@@ -164,20 +152,6 @@ private struct RuleRow: View {
                 .monospacedDigit()
         }
         .padding(.vertical, 3)
-    }
-}
-
-struct Badge: View {
-    let text: String
-
-    init(_ text: String) { self.text = text }
-
-    var body: some View {
-        Text(text)
-            .font(.caption2.weight(.medium))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 1)
-            .background(.quaternary, in: Capsule())
     }
 }
 

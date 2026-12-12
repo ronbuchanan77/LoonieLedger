@@ -70,7 +70,7 @@ struct ExclusionLabel: View {
                 .font(.caption.weight(.semibold))
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
-                .background(Capsule().fill(.quaternary))
+                .background(Capsule().fill(Theme.track))
             Text(exclusion.by.summary)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
