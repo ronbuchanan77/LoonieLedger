@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LoonieTracker: see where your money goes, privately on your Mac</title>
+<meta name="description" content="A free, offline Mac app that reads your Scotiabank PDF statements and shows where your money goes. Nothing leaves your Mac.">
+<meta property="og:title" content="LoonieTracker">
+<meta property="og:description" content="See where your money goes. Privately, on your Mac.">
+<meta property="og:image" content="images/spend.png">
+<link rel="icon" href="images/favicon.png">
+<style>
+  :root {
+    --ink: #0F1B2D; --muted: #5D6676; --page: #F6F7F9; --surface: #FFFFFF;
+    --border: #E6E8EC; --accent: #0A7A4B; --accent-bright: #3DDC97; --accent-soft: #E6F4EC;
+    --navy: #0B1424; --radius: 18px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--page); color: var(--ink);
+    font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+
+  /* Top bar */
+  nav { position: sticky; top: 0; z-index: 10; background: rgba(246,247,249,.85); backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--border); }
+  nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--ink); text-decoration: none; }
+  .brand img { width: 30px; height: 30px; }
+  nav .links { display: flex; gap: 26px; align-items: center; font-size: 15px; }
+  nav .links a { color: var(--muted); text-decoration: none; }
+  nav .links a:hover { color: var(--ink); }
+  nav .links a.pill { color: #fff; background: var(--accent); padding: 7px 16px; border-radius: 999px; font-weight: 600; }
+
+  /* Hero */
+  .hero { background: radial-gradient(1200px 500px at 50% -10%, #17304F 0%, var(--navy) 60%); color: #fff;
+          padding: 88px 0 0; overflow: hidden; text-align: center; }
+  .hero .icon { width: 104px; height: 104px; filter: drop-shadow(0 12px 30px rgba(61,220,151,.25)); }
+  .hero h1 { font-size: clamp(40px, 6vw, 68px); line-height: 1.04; letter-spacing: -.03em; margin: 22px auto 16px; max-width: 14ch; }
+  .hero h1 em { font-style: normal; color: var(--accent-bright); }
+  .hero p.lede { font-size: clamp(18px, 2.1vw, 22px); color: #B8C2D1; max-width: 40ch; margin: 0 auto 34px; }
+  .cta { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 15px 26px; border-radius: 14px;
+         font-weight: 650; font-size: 17px; text-decoration: none; transition: transform .15s, box-shadow .15s; }
+  .btn:hover { transform: translateY(-1px); }
+  .btn.primary { background: var(--accent-bright); color: var(--navy); box-shadow: 0 10px 30px rgba(61,220,151,.3); }
+  .btn.ghost { color: #fff; border: 1px solid rgba(255,255,255,.22); }
+  .btn svg { width: 20px; height: 20px; }
+  .meta { color: #8592A6; font-size: 14px; margin-top: 16px; }
+  .hero .shot { margin: 60px auto 0; max-width: 1080px; padding: 0 24px; }
+  .hero .shot img { border-radius: 14px 14px 0 0; box-shadow: 0 -10px 80px rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.08); border-bottom: 0; }
+  img { display: block; width: 100%; height: auto; }
+
+  /* Strip of facts */
+  .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--border);
+           border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin: 64px 0 0; }
+  .facts div { background: var(--surface); padding: 24px; }
+  .facts b { display: block; font-size: 17px; margin-bottom: 4px; }
+  .facts span { color: var(--muted); font-size: 15px; }
+
+  /* Features */
+  section { padding: 96px 0 0; }
+  .eyebrow { color: var(--accent); font-weight: 700; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+  h2 { font-size: clamp(30px, 3.6vw, 42px); line-height: 1.1; letter-spacing: -.02em; margin: 10px 0 16px; }
+  .feature { display: grid; grid-template-columns: 5fr 7fr; gap: 56px; align-items: center; }
+  .feature.flip { grid-template-columns: 7fr 5fr; }
+  .feature.flip .copy { order: 2; }
+  .feature p { color: var(--muted); margin: 0 0 14px; }
+  .feature ul { padding: 0; margin: 18px 0 0; list-style: none; }
+  .feature li { padding-left: 28px; position: relative; margin: 10px 0; }
+  .feature li::before { content: ""; position: absolute; left: 0; top: 6px; width: 16px; height: 16px; border-radius: 50%;
+                        background: var(--accent-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.2 2.2 4.8-4.8' fill='none' stroke='%230A7A4B' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat; }
+  .frame { border-radius: 12px; overflow: hidden; border: 1px solid var(--border);
+           box-shadow: 0 1px 2px rgba(15,27,45,.04), 0 24px 60px -20px rgba(15,27,45,.25); background: #fff; }
+
+  /* Privacy band */
+  .privacy { background: var(--navy); color: #fff; border-radius: 28px; padding: 64px; margin-top: 96px;
+             display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
+  .privacy h2 { margin-top: 8px; }
+  .privacy p { color: #B8C2D1; }
+  .privacy .eyebrow { color: var(--accent-bright); }
+  .privacy dl { margin: 0; display: grid; gap: 20px; }
+  .privacy dt { font-weight: 650; }
+  .privacy dd { margin: 4px 0 0; color: #B8C2D1; font-size: 15px; }
+
+  /* Install */
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 28px; counter-reset: step; }
+  .step { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 28px; }
+  .step::before { counter-increment: step; content: counter(step); display: grid; place-items: center; width: 34px; height: 34px;
+                  border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; margin-bottom: 16px; }
+  .step h3 { margin: 0 0 8px; font-size: 19px; }
+  .step p { margin: 0; color: var(--muted); font-size: 15px; }
+  .note { margin-top: 20px; background: #FFF8EA; border: 1px solid #F3E2BF; border-radius: 14px; padding: 18px 22px; font-size: 15px; color: #5B4614; }
+  code { font: 13.5px/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: rgba(15,27,45,.06); padding: 2px 6px; border-radius: 6px; }
+  .note code { background: rgba(91,70,20,.08); }
+
+  /* FAQ */
+  .faq { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 40px; margin-top: 24px; }
+  details { border-bottom: 1px solid var(--border); padding: 16px 0; }
+  summary { cursor: pointer; font-weight: 650; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+  summary::after { content: "+"; color: var(--muted); font-weight: 400; font-size: 22px; line-height: 1; }
+  details[open] summary::after { content: "–"; }
+  details p { color: var(--muted); margin: 10px 0 0; font-size: 15.5px; }
+
+  /* Final CTA + footer */
+  .final { text-align: center; padding: 110px 0 90px; }
+  .final .btn.primary { background: var(--accent); color: #fff; box-shadow: 0 10px 30px rgba(10,122,75,.25); }
+  .final .btn.ghost { color: var(--ink); border-color: var(--border); background: #fff; }
+  footer { border-top: 1px solid var(--border); padding: 28px 0 40px; color: var(--muted); font-size: 13.5px; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+
+  @media (max-width: 860px) {
+    nav .links a:not(.pill) { display: none; }
+    .facts { grid-template-columns: 1fr 1fr; }
+    .feature, .feature.flip, .privacy, .faq { grid-template-columns: 1fr; gap: 28px; }
+    .feature.flip .copy { order: 0; }
+    .privacy { padding: 40px 28px; }
+    .steps { grid-template-columns: 1fr; }
+    section { padding-top: 72px; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#"><img src="images/icon.png" alt="">LoonieTracker</a>
+    <div class="links">
+      <a href="#features">Features</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#install">Install</a>
+      <a href="#faq">FAQ</a>
+      <a class="pill" href="#download">Download</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="download">
+  <div class="wrap">
+    <img class="icon" src="images/icon.png" alt="LoonieTracker app icon">
+    <h1>See where your money <em>goes</em>.</h1>
+    <p class="lede">Drop in your Scotiabank PDF statements. LoonieTracker sorts every transaction and shows your spending, privately, on your Mac.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/ronbuchanan77/LoonieTracker/releases/latest/download/LoonieTracker.dmg">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v10m0 0l-4-4m4 4l4-4M4 17h12"/></svg>
+        Download for Mac
+      </a>
+      <a class="btn ghost" href="https://github.com/ronbuchanan77/LoonieTracker">View on GitHub</a>
+    </div>
+    <div class="meta">Free · Version 1.0.0 · macOS 14 Sonoma or later · Apple silicon &amp; Intel</div>
+  </div>
+  <div class="shot"><img src="images/spend.png" alt="The Spend screen: a treemap of three months of spending by category, with totals and month-by-month bars"></div>
+</header>
+
+<main class="wrap">
+
+  <div class="facts">
+    <div><b>100% offline</b><span>The app makes no network calls. None.</span></div>
+    <div><b>Reads real PDFs</b><span>Chequing, savings and credit card statements.</span></div>
+    <div><b>Sorts itself</b><span>Starter Rules know hundreds of Canadian merchants.</span></div>
+    <div><b>Free</b><span>No account, no subscription, no ads.</span></div>
+  </div>
+
+  <section id="features" class="feature">
+    <div class="copy">
+      <div class="eyebrow">Spend</div>
+      <h2>Your whole year, at a glance.</h2>
+      <p>One screen answers the real question: where did it all go? Every category sized by what you spent, compared with the period before.</p>
+      <ul>
+        <li>This month, the last 3 months or the last 12</li>
+        <li>Click any month to look at just that month</li>
+        <li>Refunds come off the purchase they belong to</li>
+      </ul>
+    </div>
+    <div class="frame"><img src="images/spend.png" alt="Spend screen" loading="lazy"></div>
+  </section>
+
+  <section class="feature flip">
+    <div class="copy">
+      <div class="eyebrow">Transactions</div>
+      <h2>Every purchase, cleaned up.</h2>
+      <p>Bank descriptions like <code>TIM HORTONS #2231 TORONTO ON</code> become <b>Tim Hortons</b>, in <b>Dining</b>. Search, filter by account or category, and fix anything with one click.</p>
+      <ul>
+        <li>Tags group spending across categories, like <b>#recurring</b></li>
+        <li>See exactly which Rule gave a transaction its category</li>
+        <li>Foreign-currency purchases keep their original amount</li>
+      </ul>
+    </div>
+    <div class="frame"><img src="images/transactions.png" alt="Transactions screen: a searchable list with merchant, category, tags, account and amount" loading="lazy"></div>
+  </section>
+
+  <section class="feature">
+    <div class="copy">
+      <div class="eyebrow">Rules</div>
+      <h2>Teach it once. It remembers.</h2>
+      <p>Rules sort each statement as it comes in. LoonieTracker starts you off with Rules for common Canadian merchants, then shows you which merchants still need one.</p>
+      <ul>
+        <li>Match on merchant, bank description, amount or kind</li>
+        <li>Set the category, add tags, or rename the merchant</li>
+        <li>Drag to reorder; the first Rule that sets a category wins</li>
+      </ul>
+    </div>
+    <div class="frame"><img src="images/rules.png" alt="Rules screen: a numbered list of Rules with how many transactions each matches" loading="lazy"></div>
+  </section>
+
+  <section class="feature flip">
+    <div class="copy">
+      <div class="eyebrow">Statements</div>
+      <h2>Know which months you're missing.</h2>
+      <p>Drag a pile of PDFs onto the window. One square per account per month shows what's loaded, so a gap stands out. Importing the same statement twice is skipped automatically.</p>
+      <ul>
+        <li>Chequing, savings and credit card statements</li>
+        <li>Overlapping statements never double-count</li>
+        <li>Remove a statement and its transactions go with it</li>
+      </ul>
+    </div>
+    <div class="frame"><img src="images/statements.png" alt="Statements screen: a grid of months per account, all loaded" loading="lazy"></div>
+  </section>
+
+  <section class="feature">
+    <div class="copy">
+      <div class="eyebrow">Excluded</div>
+      <h2>Leave out what isn't yours.</h2>
+      <p>Work trips, things a friend paid you back for, purchases for someone else: exclude them and your Spend shows only your own spending. Put any back at any time.</p>
+      <ul>
+        <li>Mark a whole work trip in one go</li>
+        <li>Add a note so you remember why</li>
+      </ul>
+    </div>
+    <div class="frame"><img src="images/excluded.png" alt="Excluded screen: two work-trip transactions left out of Spend" loading="lazy"></div>
+  </section>
+
+  <div class="privacy" id="privacy">
+    <div>
+      <div class="eyebrow">Private by design</div>
+      <h2>Your statements never leave your Mac.</h2>
+      <p>No sign-in, no bank password, no cloud sync, no analytics. LoonieTracker reads the PDFs you give it and keeps everything in one file on your own disk.</p>
+    </div>
+    <dl>
+      <div><dt>No network access</dt><dd>The app doesn't make network calls. It works the same with Wi-Fi off.</dd></div>
+      <div><dt>No bank login</dt><dd>You download statements from your bank yourself. LoonieTracker never sees your credentials.</dd></div>
+      <div><dt>Only the last four digits</dt><dd>Account numbers are never stored beyond their last four digits.</dd></div>
+      <div><dt>Your data, one file</dt><dd><code>~/Library/Application Support/LoonieTracker/</code>. Back it up, or delete it to start over.</dd></div>
+    </dl>
+  </div>
+
+  <section id="install">
+    <div class="eyebrow">Install</div>
+    <h2>Up and running in a minute.</h2>
+    <div class="steps">
+      <div class="step"><h3>Download</h3><p>Get <b>LoonieTracker.dmg</b> from the <a href="https://github.com/ronbuchanan77/LoonieTracker/releases/latest">latest release</a>, open it, and drag LoonieTracker into Applications.</p></div>
+      <div class="step"><h3>Open it the first time</h3><p>Open LoonieTracker. When macOS says it can't check the app, go to <b>System Settings › Privacy &amp; Security</b>, scroll down, and click <b>Open Anyway</b>. You only do this once.</p></div>
+      <div class="step"><h3>Add your statements</h3><p>In Scotiabank online banking, download your statements as PDFs. Drop them on the LoonieTracker window, or use <b>File › Import Statements</b> (⌘I).</p></div>
+    </div>
+    <div class="note"><b>Why the extra step?</b> LoonieTracker is a free, open-source app that isn't notarized by Apple, so macOS asks you to confirm you trust it. If you prefer Terminal, this does the same thing: <code>xattr -dr com.apple.quarantine /Applications/LoonieTracker.app</code></div>
+  </section>
+
+  <section id="faq">
+    <div class="eyebrow">FAQ</div>
+    <h2>Questions</h2>
+    <div class="faq">
+      <details><summary>Which banks does it work with?</summary><p>Scotiabank PDF statements: chequing, savings and credit cards. Each statement layout is read by its own small module, so others can be added.</p></details>
+      <details><summary>Does it connect to my bank?</summary><p>No. You download statement PDFs yourself and give them to the app. It has no network access and never asks for a bank password.</p></details>
+      <details><summary>What does it cost?</summary><p>Nothing. There is no account, subscription, in-app purchase or advertising.</p></details>
+      <details><summary>What do I need?</summary><p>A Mac running macOS 14 Sonoma or later. It runs natively on Apple silicon and Intel Macs.</p></details>
+      <details><summary>Where is my data kept?</summary><p>In a single SQLite file in <code>~/Library/Application Support/LoonieTracker/</code>. Nothing else is written anywhere.</p></details>
+      <details><summary>Are the screenshots real?</summary><p>No. Every merchant, amount and account number on this page is made up, generated by a demo tool in the repository.</p></details>
+      <details><summary>A statement won't import. What now?</summary><p>The app tells you why it couldn't read the file. Please <a href="https://github.com/ronbuchanan77/LoonieTracker/issues">open an issue</a> describing the statement type; never attach a real statement.</p></details>
+      <details><summary>Can I build it myself?</summary><p>Yes. Clone the repository and open <code>App/LoonieTracker.xcodeproj</code> in Xcode 16 or later. The README has the details.</p></details>
+    </div>
+  </section>
+
+  <div class="final">
+    <h2>Find out where it all went.</h2>
+    <p style="color:var(--muted);margin:0 0 28px">Free for macOS 14 and later.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/ronbuchanan77/LoonieTracker/releases/latest/download/LoonieTracker.dmg">Download for Mac</a>
+      <a class="btn ghost" href="https://github.com/ronbuchanan77/LoonieTracker/releases">All releases</a>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>LoonieTracker · Screenshots show made-up data.</span>
+    <span>Not affiliated with or endorsed by Scotiabank.</span>
+  </div>
+</footer>
+
+</body>
+</html>
