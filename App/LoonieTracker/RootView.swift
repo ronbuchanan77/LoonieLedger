@@ -10,19 +10,27 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var model = model
-        NavigationSplitView {
-            List(AppScreen.allCases, selection: $model.selectedScreen) { screen in
-                Label(screen.title, systemImage: screen.systemImage).tag(screen)
+        HStack(spacing: 0) {
+            Sidebar()
+                .frame(width: 244)
+            Rectangle().fill(Theme.border).frame(width: 1)
+            VStack(spacing: 0) {
+                Group {
+                    if let error = model.launchError {
+                        ContentUnavailableView("Can't open LoonieTracker", systemImage: "exclamationmark.triangle", description: Text(error))
+                    } else {
+                        (model.selectedScreen ?? .spend).view
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ImportStatusBar()
             }
-            .navigationSplitViewColumnWidth(min: 160, ideal: 190)
-        } detail: {
-            if let error = model.launchError {
-                ContentUnavailableView("Can't open LoonieTracker", systemImage: "exclamationmark.triangle", description: Text(error))
-            } else {
-                (model.selectedScreen ?? .spend).view
-            }
+            .background(Theme.page)
         }
-        .safeAreaInset(edge: .bottom) { ImportStatusBar() }
+        .ignoresSafeArea(.container, edges: .top)
+        .tint(Theme.accent)
+        // The design is a light one: it keeps its look whatever the Mac's appearance.
+        .preferredColorScheme(.light)
         .sheet(item: $model.importReviewRequest) { ImportReviewSheet(statements: $0.statements) }
         .dropDestination(for: URL.self) { urls, _ in
             let pdfs = urls.filter { $0.pathExtension.lowercased() == "pdf" }
@@ -37,7 +45,7 @@ struct RootView: View {
         .overlay {
             if isDropTargeted {
                 RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 3, dash: [8]))
+                    .strokeBorder(Theme.accent, style: StrokeStyle(lineWidth: 3, dash: [8]))
                     .padding(6)
                     .allowsHitTesting(false)
             }

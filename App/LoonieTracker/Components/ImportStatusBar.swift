@@ -25,8 +25,9 @@ struct ImportStatusBar: View {
                 .frame(maxHeight: 160)
                 .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(10)
-            .background(.bar)
+            .padding(14)
+            .cardBackground()
+            .padding([.horizontal, .bottom], Theme.pagePadding)
         }
     }
 }
@@ -40,7 +41,7 @@ private struct ImportItemRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.fileName).fontWeight(.semibold)
                 Text(item.message)
-                    .foregroundStyle(item.kind == .failed ? Color.red : Color.secondary)
+                    .foregroundStyle(item.kind == .failed ? Theme.bad : Color.secondary)
                 if case .finished(.success(.added(let statement))) = item.state {
                     ImportReviewLinks(statement: statement)
                 }
@@ -56,9 +57,9 @@ private struct ImportItemRow: View {
             } else {
                 Image(systemName: "clock").foregroundStyle(.secondary)
             }
-        case .added: Image(systemName: "plus.circle.fill").foregroundStyle(.blue)
+        case .added: Image(systemName: "plus.circle.fill").foregroundStyle(Theme.accent)
         case .skipped: Image(systemName: "equal.circle.fill").foregroundStyle(.secondary)
-        case .failed: Image(systemName: "exclamationmark.octagon.fill").foregroundStyle(.red)
+        case .failed: Image(systemName: "exclamationmark.octagon.fill").foregroundStyle(Theme.bad)
         }
     }
 }

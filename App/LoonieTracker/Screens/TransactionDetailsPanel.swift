@@ -95,6 +95,7 @@ struct TransactionDetailsPanel: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
         .onAppear(perform: loadFields)
         .onDisappear {
             if focused == .merchantName { saveMerchantName() }

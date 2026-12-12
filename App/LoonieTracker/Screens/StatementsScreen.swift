@@ -9,14 +9,16 @@ struct StatementsScreen: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                header
+            VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
+                VStack(alignment: .leading, spacing: 4) {
+                    PageHeader(title: "Statements")
+                    header
+                }
                 ImportCard()
                 CoverageCard(coverage: model.coverage)
                 AllStatementsCard(statements: model.statements)
             }
-            .padding(20)
-            .frame(maxWidth: 1240, alignment: .leading)
+            .pageLayout()
         }
         .navigationTitle("Statements")
     }
@@ -28,13 +30,14 @@ struct StatementsScreen: View {
             Text("\(model.statements.count.counted("Statement")) across \(accountCount.counted("Account")).")
             if accountCount > 0 {
                 if missing > 0 {
-                    Text("\(missing.counted("month")) missing.").bold().foregroundStyle(.orange)
+                    Text("\(missing.counted("month")) missing.").bold().foregroundStyle(Theme.warn)
                 } else {
                     Text("No gaps.")
                 }
             }
         }
-        .foregroundStyle(.secondary)
+        .font(.system(size: 13))
+        .foregroundStyle(Theme.muted)
     }
 }
 
@@ -55,7 +58,8 @@ private struct ImportCard: View {
         }
         .frame(maxWidth: .infinity)
         .padding(20)
-        .background(RoundedRectangle(cornerRadius: 12).strokeBorder(.tertiary, style: StrokeStyle(lineWidth: 1.5, dash: [6])))
+        .background(RoundedRectangle(cornerRadius: Theme.cardRadius).fill(Theme.surface))
+        .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.border, style: StrokeStyle(lineWidth: 1.5, dash: [6])))
     }
 }
 
@@ -64,21 +68,17 @@ private struct CoverageCard: View {
     let coverage: StatementCoverage
 
     var body: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("One square per Account per month. Card Statements count in the month they end (Nov 15 – Dec 14 is December). Dashed squares are missing: choose one to import it.")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if coverage.accounts.isEmpty {
-                    Text("No Statements yet.").foregroundStyle(.secondary)
-                } else {
-                    ScrollView(.horizontal) { grid }
-                }
+        Card {
+            Text("What's loaded").font(.system(size: 15, weight: .semibold))
+            Text("One square per Account per month. Card Statements count in the month they end (Nov 15 – Dec 14 is December). Dashed squares are missing: choose one to import it.")
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            if coverage.accounts.isEmpty {
+                Text("No Statements yet.").foregroundStyle(Theme.muted)
+            } else {
+                ScrollView(.horizontal) { grid }
             }
-            .padding(6)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        } label: {
-            Text("What's loaded").font(.headline)
         }
     }
 
@@ -120,9 +120,9 @@ private struct CoverageCellView: View {
             Button(action: importMissing) {
                 Text("Missing")
                     .font(.caption2)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.warn)
                     .frame(width: 52, height: 44)
-                    .background(RoundedRectangle(cornerRadius: 6).strokeBorder(.orange, style: StrokeStyle(lineWidth: 1.2, dash: [4])))
+                    .background(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.warn, style: StrokeStyle(lineWidth: 1.2, dash: [4])))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -135,7 +135,7 @@ private struct CoverageCellView: View {
             }
             .foregroundStyle(.white)
             .frame(width: 52, height: 44)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Color.accentColor))
+            .background(RoundedRectangle(cornerRadius: 6).fill(Theme.accent))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(account.name), \(cell.month.longName): loaded, \(cell.transactionCount.counted("transaction"))")
         }
@@ -148,12 +148,12 @@ private struct AllStatementsCard: View {
     @State private var toRemove: StatementListItem?
 
     var body: some View {
-        GroupBox {
+        Card {
+            Text("All Statements").font(.system(size: 15, weight: .semibold))
             if statements.isEmpty {
                 Text("Statements you import are listed here.")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(6)
             } else {
                 Table(statements) {
                     TableColumn("Account") { Text("\($0.account.name) ••\($0.account.lastFour)") }
@@ -180,8 +180,6 @@ private struct AllStatementsCard: View {
                 }
                 .frame(minHeight: CGFloat(min(statements.count, 12)) * 26 + 32)
             }
-        } label: {
-            Text("All Statements").font(.headline)
         }
         .confirmationDialog(
             "Remove \(toRemove?.fileName ?? "this Statement")?",

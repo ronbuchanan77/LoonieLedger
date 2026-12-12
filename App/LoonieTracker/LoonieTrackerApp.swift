@@ -8,8 +8,11 @@ struct LoonieTrackerApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
-                .frame(minWidth: 800, minHeight: 500)
+                .frame(minWidth: 980, minHeight: 640)
         }
+        .defaultSize(width: 1320, height: 900)
+        // The sidebar runs up to the window's top edge, so the title bar is hidden.
+        .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(replacing: .importExport) {
                 Button("Import Statements…") { model.isChoosingPDFs = true }

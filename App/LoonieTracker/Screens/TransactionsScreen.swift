@@ -12,25 +12,59 @@ struct TransactionsScreen: View {
 
     var body: some View {
         let listed = model.transactions(matching: filter)
-        VStack(spacing: 0) {
-            if model.transactions.isEmpty {
-                ContentUnavailableView(
-                    "No transactions yet",
-                    systemImage: "tray.and.arrow.down",
-                    description: Text("Drop a Scotiabank PDF Statement onto this window to import it.")
-                )
-            } else {
-                TagsSummary(selectedTag: $filter.tag)
-                filterBar
-                if let offer = model.teachingOffer { TeachingOfferBar(offer: offer) }
-                if selection.count > 1 { bulkBar }
-                Divider()
-                if listed.isEmpty {
-                    ContentUnavailableView.search(text: filter.search)
-                } else {
-                    table(listed)
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
+                PageHeader(title: "Transactions") {
+                    HStack(spacing: 6) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(Theme.muted)
+                        TextField("Search", text: $filter.search).textFieldStyle(.plain)
+                    }
+                    .font(.system(size: 13))
+                    .padding(.horizontal, 10).frame(width: 220, height: 32)
+                    .background(RoundedRectangle(cornerRadius: 9).fill(Theme.surface))
+                    .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Theme.border))
+                    .help("Merchant, description, Category, #tag or amount")
+                    Button { isShowingDetails.toggle() } label: {
+                        Label("Details", systemImage: "sidebar.right")
+                    }
+                    .controlSize(.large)
+                    .help("Show or hide the details panel")
                 }
-                summary(listed)
+                if model.transactions.isEmpty {
+                    ContentUnavailableView(
+                        "No transactions yet",
+                        systemImage: "tray.and.arrow.down",
+                        description: Text("Drop a Scotiabank PDF Statement onto this window to import it.")
+                    )
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 40)
+                    .cardBackground()
+                } else {
+                    TagsSummary(selectedTag: $filter.tag)
+                    filterBar
+                    if let offer = model.teachingOffer { TeachingOfferBar(offer: offer) }
+                    if selection.count > 1 { bulkBar }
+                    Group {
+                        if listed.isEmpty {
+                            ContentUnavailableView.search(text: filter.search)
+                        } else {
+                            table(listed)
+                        }
+                    }
+                    .padding(8)
+                    .cardBackground()
+                    summary(listed)
+                }
+            }
+            .padding(Theme.pagePadding)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+            if isShowingDetails {
+                details
+                    .frame(width: 300)
+                    .frame(maxHeight: .infinity)
+                    .cardBackground()
+                    .padding([.top, .trailing, .bottom], Theme.pagePadding)
             }
         }
         .navigationTitle("Transactions")
@@ -40,50 +74,37 @@ struct TransactionsScreen: View {
             // Never act on rows the filters now hide.
             selection.formIntersection(model.transactions(matching: filter).map(\.id))
         }
-        .searchable(text: $filter.search, prompt: "Merchant, description, Category, #tag or amount")
-        .inspector(isPresented: $isShowingDetails) {
-            Group {
-                if selection.count == 1, let id = selection.first,
-                   let transaction = model.transactions.first(where: { $0.id == id }) {
-                    TransactionDetailsPanel(transaction: transaction)
-                        .id(transaction.id)
-                } else {
-                    ContentUnavailableView(
-                        selection.isEmpty ? "No transaction selected" : "\(selection.count) selected",
-                        systemImage: "sidebar.right",
-                        description: Text(selection.isEmpty
-                            ? "Select a transaction to see why it has its Category."
-                            : "Use Set Category, Add a Tag or Exclude above to change them all.")
-                    )
-                }
-            }
-            .inspectorColumnWidth(min: 280, ideal: 320, max: 420)
-        }
-        .toolbar {
-            ToolbarItem {
-                Button { isShowingDetails.toggle() } label: {
-                    Label("Details", systemImage: "sidebar.right")
-                }
-                .help("Show or hide the details panel")
-            }
+    }
+
+    @ViewBuilder
+    private var details: some View {
+        if selection.count == 1, let id = selection.first,
+           let transaction = model.transactions.first(where: { $0.id == id }) {
+            TransactionDetailsPanel(transaction: transaction)
+                .id(transaction.id)
+        } else {
+            ContentUnavailableView(
+                selection.isEmpty ? "No transaction selected" : "\(selection.count) selected",
+                systemImage: "sidebar.right",
+                description: Text(selection.isEmpty
+                    ? "Select a transaction to see why it has its Category."
+                    : "Use Set Category, Add a Tag or Exclude above to change them all.")
+            )
         }
     }
 
     // MARK: Filters
 
     private var filterBar: some View {
-        HStack(spacing: 12) {
-            Picker("Show", selection: $filter.show) {
-                Text("All").tag(TransactionFilter.Show.all)
-                Text("Uncategorized · \(uncategorizedCount)").tag(TransactionFilter.Show.uncategorized)
-                Text("Unmatched Refunds · \(model.unmatchedRefunds().count)").tag(TransactionFilter.Show.unmatchedRefunds)
-                Text("Excluded · \(excludedCount)").tag(TransactionFilter.Show.excluded)
-                Text("Transfers").tag(TransactionFilter.Show.transfers)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                pill("All", .all)
+                pill("Uncategorized · \(uncategorizedCount)", .uncategorized)
+                pill("Unmatched Refunds · \(model.unmatchedRefunds().count)", .unmatchedRefunds)
+                pill("Excluded · \(excludedCount)", .excluded)
+                pill("Transfers", .transfers)
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-
+        HStack(spacing: 12) {
             Picker("Account", selection: $filter.accountID) {
                 Text("All Accounts").tag(String?.none)
                 ForEach(model.accounts) { account in
@@ -111,8 +132,11 @@ struct TransactionsScreen: View {
 
             Spacer()
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        }
+    }
+
+    private func pill(_ label: String, _ show: TransactionFilter.Show) -> some View {
+        FilterPill(label: label, selected: filter.show == show) { filter.show = show }
     }
 
     /// Takes up a filter set elsewhere (the import result's Uncategorized link).
@@ -156,7 +180,7 @@ struct TransactionsScreen: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background(.quaternary.opacity(0.5))
+        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.track))
     }
 
     // MARK: List
@@ -164,7 +188,7 @@ struct TransactionsScreen: View {
     private func table(_ listed: [TransactionListItem]) -> some View {
         Table(listed, selection: $selection) {
             TableColumn("Date") { Text($0.date.formatted).monospacedDigit() }
-                .width(min: 90, ideal: 100, max: 120)
+                .width(min: 84, ideal: 90, max: 120)
             TableColumn("Merchant") { item in
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 4) {
@@ -178,19 +202,23 @@ struct TransactionsScreen: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            .width(min: 90, ideal: 130)
             TableColumn("Category") { item in
+                // Table cells don't reliably inherit the environment: while
+                // scrolling, macOS can build one without the model and trap.
                 RowCategoryPicker(transaction: item)
+                    .environment(model)
             }
-            .width(min: 140, ideal: 170)
+            .width(min: 130, ideal: 145)
             TableColumn("Tags") { item in
                 Text(item.tags.map { "#\($0)" }.joined(separator: " "))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }
-            .width(min: 60, ideal: 110)
+            .width(min: 36, ideal: 50)
             TableColumn("Account") { Text("\($0.accountName) ••\($0.accountLastFour)") }
-                .width(min: 120, ideal: 180)
+                .width(min: 70, ideal: 100)
             TableColumn("Amount") { item in
                 VStack(alignment: .trailing, spacing: 1) {
                     Text(item.amountCents.formattedAsCAD).crossedOut(item.exclusion != nil)
@@ -209,7 +237,7 @@ struct TransactionsScreen: View {
                 .monospacedDigit()
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .width(min: 80, ideal: 100, max: 140)
+            .width(min: 76, ideal: 80, max: 140)
         }
         .contextMenu(forSelectionType: String.self) { ids in
             if ids.count == 1, let id = ids.first {
@@ -225,8 +253,7 @@ struct TransactionsScreen: View {
         }
         .font(.caption)
         .foregroundStyle(.secondary)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 4)
+        .padding(.horizontal, 4)
     }
 }
 
@@ -247,7 +274,7 @@ private struct TeachingOfferBar: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background(Color.accentColor.opacity(0.12))
+        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.accentSoft))
     }
 }
 
@@ -261,7 +288,7 @@ private struct RowCategoryPicker: View {
             CategoryPicker(transaction: transaction)
             Text(sourceLabel)
                 .font(.caption2)
-                .foregroundStyle(transaction.categorySource == .noRule ? Color.orange : Color.secondary)
+                .foregroundStyle(transaction.categorySource == .noRule ? Theme.warn : Theme.muted)
         }
         .help(transaction.categorySource.summary)
     }

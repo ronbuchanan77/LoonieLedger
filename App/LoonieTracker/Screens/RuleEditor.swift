@@ -106,6 +106,7 @@ struct RuleEditor: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
             Divider()
             footer
         }
@@ -178,7 +179,7 @@ struct RuleEditor: View {
                 Spacer()
                 if let id = request.ruleID, let rule = model.ruleList().first(where: { $0.id == id })?.rule {
                     Button("Delete…", role: .destructive) { onDelete(rule) }
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Theme.bad)
                 }
             }
         }
@@ -477,7 +478,7 @@ private struct RulePreviewView: View {
                 if preview.higherRuleWinsCount > 0 {
                     Label("A Rule higher up the list already wins for \(count(preview.higherRuleWinsCount)): it sets the Category first or stops before this one runs. Move this Rule up if it should win.",
                           systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Theme.warn)
                 }
                 if preview.setByHandCount > 0 {
                     Text("\(count(preview.setByHandCount)) you categorized by hand keep your choice.")

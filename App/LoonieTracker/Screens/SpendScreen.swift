@@ -26,55 +26,84 @@ struct SpendScreen: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 18) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    if let error = data.error {
-                        Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
+                PageHeader(title: "Spend", eyebrow: period.label) {
+                    SegmentedTabs(options: SpendRange.allCases.map { (Optional($0), $0.title) }, selection: rangeSelection)
+                }
+                if let error = data.error {
+                    Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.bad)
+                }
+                if !data.missing.isEmpty {
+                    MissingStatementsWarning(missing: data.missing) { model.selectedScreen = .statements }
+                }
+                summaryCards
+                HStack(alignment: .top, spacing: Theme.sectionSpacing) {
+                    Card(padding: 24, spacing: 16) {
+                        breadcrumb
+                        Treemap(
+                            items: data.breakdown?.items.filter { $0.spendCents > 0 } ?? [],
+                            selectedID: merchant,
+                            isDrilledIn: categoryID != nil,
+                            choose: choose
+                        )
+                        .frame(height: 380)
                     }
-                    if !data.missing.isEmpty {
-                        MissingStatementsWarning(missing: data.missing) { model.selectedScreen = .statements }
-                    }
-                    AlertStrip()
-                    breadcrumb
-                    Treemap(
-                        items: data.breakdown?.items.filter { $0.spendCents > 0 } ?? [],
-                        selectedID: merchant,
+                    SidePanel(
+                        breakdown: data.breakdown,
                         isDrilledIn: categoryID != nil,
+                        merchant: merchant,
+                        transactions: data.transactions,
                         choose: choose
                     )
-                    .frame(height: 380)
-                    MonthStrip(
-                        months: data.months,
-                        period: period,
-                        colorHex: data.category?.colorHex,
-                        scopeName: data.category?.name ?? "All Spend",
-                        choose: chooseMonth
-                    )
+                    .frame(width: 300, height: 464)
                 }
-                .padding(20)
+                MonthStrip(
+                    months: data.months,
+                    period: period,
+                    colorHex: data.category?.colorHex,
+                    scopeName: data.category?.name ?? "All Spend",
+                    choose: chooseMonth
+                )
+                AlertStrip()
             }
-            SidePanel(
-                breakdown: data.breakdown,
-                isDrilledIn: categoryID != nil,
-                merchant: merchant,
-                transactions: data.transactions,
-                choose: choose
-            )
-            .frame(width: 320)
-            .padding([.top, .trailing, .bottom], 20)
+            .pageLayout()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .navigationTitle("Spend")
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Picker("Date range", selection: rangeSelection) {
-                    ForEach(SpendRange.allCases) { Text($0.title).tag(Optional($0)) }
+        .task(id: query) { load() }
+    }
+
+    // MARK: - Summary cards
+
+    private var summaryCards: some View {
+        let items = data.breakdown?.items ?? []
+        let largest = items.max { $0.spendCents < $1.spendCents }
+        let count = items.reduce(0) { $0 + $1.transactionCount }
+        return StatRow {
+            StatCard(title: data.category?.name ?? "All Spend", value: (data.breakdown?.totalCents ?? 0).formattedAsCAD) {
+                Text("\(count.counted("transaction")) · \(period.label)")
+            }
+            StatCard(title: categoryID == nil ? "Largest category" : "Largest merchant",
+                     value: largest.map(\.spendCents.formattedAsCAD) ?? "–") {
+                HStack(spacing: 8) {
+                    if let largest {
+                        Badge(largest.share.percent)
+                        Text(largest.name).lineLimit(1)
+                    } else {
+                        Text("No Spend in this period")
+                    }
                 }
-                .pickerStyle(.segmented)
+            }
+            StatCard(title: "Excluded", value: (data.excluded?.cents ?? 0).formattedAsCAD) {
+                if let excluded = data.excluded, excluded.transactionCount > 0 {
+                    Button("\(excluded.transactionCount.counted("transaction")) left out ›") { model.selectedScreen = .excluded }
+                        .buttonStyle(.link)
+                        .help("Left out of Spend. Open the Excluded screen.")
+                } else {
+                    Text("Nothing left out")
+                }
             }
         }
-        .task(id: query) { load() }
     }
 
     // MARK: - Breadcrumb
@@ -93,29 +122,18 @@ struct SpendScreen: View {
                 chevron
                 crumb(merchant, isLink: false) {}
             }
-            Text("\((data.breakdown?.totalCents ?? 0).formattedAsCAD) · \(period.label)")
-                .font(.title3)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-            if let excluded = data.excluded, excluded.transactionCount > 0 {
-                Button("\(excluded.cents.formattedAsCAD) Excluded (\(excluded.transactionCount.counted("transaction"))) ›") {
-                    model.selectedScreen = .excluded
-                }
-                .buttonStyle(.link)
-                .help("Left out of Spend. Open the Excluded screen.")
-            }
         }
     }
 
     private var chevron: some View {
-        Text("›").font(.title.weight(.bold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+        Text("›").font(.system(size: 15, weight: .semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
     }
 
     private func crumb(_ title: String, isLink: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.title.weight(.bold))
-                .foregroundStyle(isLink ? Color.accentColor : Color.primary)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(isLink ? Theme.accent : Theme.ink)
                 .lineLimit(1)
         }
         .buttonStyle(.plain)
@@ -201,13 +219,10 @@ private struct SpendData {
 /// Where Alerts will appear (Milestone 3). Until then nothing needs a look.
 private struct AlertStrip: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Nothing needs a look").font(.headline)
-            Text("You are all caught up.").foregroundStyle(.secondary)
+        Card(spacing: 4) {
+            Text("Nothing needs a look").font(.system(size: 13, weight: .semibold))
+            Text("You are all caught up.").font(.system(size: 13)).foregroundStyle(Theme.muted)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.bottom, 10)
-        .overlay(alignment: .bottom) { Divider() }
     }
 }
 
@@ -219,7 +234,7 @@ private struct MissingStatementsWarning: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
+            Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Theme.warn)
             Text("Missing a Statement: \(summary). Totals for \(missing.count == 1 ? "that month" : "those months") are incomplete.")
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
@@ -227,8 +242,7 @@ private struct MissingStatementsWarning: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 10).fill(.background))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator))
+        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.warnSoft))
     }
 
     /// e.g. "Basic Bank Account ••2345 (Feb 2026), Scotia Momentum Visa ••4417 (Jan 2026, Feb 2026)".
@@ -270,7 +284,7 @@ private struct Treemap: View {
                 }
             }
         }
-        .background(RoundedRectangle(cornerRadius: 10).fill(.quaternary.opacity(0.5)))
+        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.track))
         .clipShape(RoundedRectangle(cornerRadius: 10))
     }
 
@@ -339,7 +353,7 @@ private struct MonthStrip: View {
     let choose: (StatementMonth) -> Void
 
     var body: some View {
-        GroupBox {
+        Card(padding: 24) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("Month by month: choose one to look at just that month")
@@ -355,7 +369,6 @@ private struct MonthStrip: View {
                 }
                 .frame(height: 96)
             }
-            .padding(4)
         }
     }
 
@@ -369,7 +382,7 @@ private struct MonthStrip: View {
                     VStack {
                         Spacer(minLength: 0)
                         RoundedRectangle(cornerRadius: 3)
-                            .fill(isInPeriod ? (colorHex.map(Color.init(hex:)) ?? Color.primary) : Color.secondary.opacity(0.3))
+                            .fill(isInPeriod ? (colorHex.map(Color.init(hex:)) ?? Theme.accent) : Theme.border)
                             .frame(height: geometry.size.height * fraction)
                     }
                 }
@@ -422,8 +435,7 @@ private struct SidePanel: View {
                 .padding(6)
             }
         }
-        .background(RoundedRectangle(cornerRadius: 12).fill(.background))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.separator))
+        .cardBackground()
     }
 
     private var title: String {
@@ -458,7 +470,7 @@ private struct RankedRow: View {
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 1) {
                     Text(item.spendCents.formattedAsCAD).fontWeight(.semibold).monospacedDigit()
-                    Text(change).font(.caption).foregroundStyle(isBigRise ? Color.orange : Color.secondary)
+                    Text(change).font(.caption).foregroundStyle(isBigRise ? Theme.warn : Theme.muted)
                 }
             }
             .padding(.horizontal, 8)
