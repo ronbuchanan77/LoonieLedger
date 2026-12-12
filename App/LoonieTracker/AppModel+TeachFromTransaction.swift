@@ -28,18 +28,12 @@ struct TeachingOffer: Identifiable {
 }
 
 extension AppModel {
-    // MARK: Create a Rule from a transaction or merchant
+    // MARK: Create a Rule from a transaction
 
     /// "Create a Rule from this…": opens the Rule editor on a new Rule
     /// filled in with the transaction's merchant and Category.
     func createRule(fromTransaction id: String) {
         guard let draft = startRule({ try $0.ruleDraft(fromTransaction: id) }) else { return }
-        openNewRuleEditor(draft)
-    }
-
-    /// Create Rule… on a merchant no Rule matches, filled in the same way.
-    func createRule(forMerchant merchantName: String) {
-        guard let draft = startRule({ try $0.ruleDraft(forMerchant: merchantName) }) else { return }
         openNewRuleEditor(draft)
     }
 

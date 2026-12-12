@@ -45,12 +45,6 @@ extension AppModel {
         return (try? tracker?.deletedStarterRuleCount()) ?? 0
     }
 
-    /// Merchants no Rule matches yet, most transactions first.
-    func unmatchedMerchants() -> [UnmatchedMerchant] {
-        _ = transactions
-        return (try? tracker?.unmatchedMerchants()) ?? []
-    }
-
     func ruleSummary(of draft: RuleDraft) -> RuleSummary? {
         try? tracker?.ruleSummary(of: draft)
     }
