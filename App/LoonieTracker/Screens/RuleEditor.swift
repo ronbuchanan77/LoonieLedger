@@ -22,6 +22,7 @@ struct RuleEditor: View {
     @State private var stops: Bool
     @State private var isEnabled: Bool
     @State private var appliesToExisting: Bool
+    @State private var isNamingCategory = false
     @State private var preview: RulePreview?
 
     init(request: RuleEditorRequest, onDelete: @escaping (Rule) -> Void) {
@@ -145,12 +146,18 @@ struct RuleEditor: View {
 
     private var actionsSection: some View {
         Section("Then") {
-            Picker("Set the Category", selection: $categoryID) {
+            Picker("Set the Category", selection: Binding(
+                get: { categoryID },
+                set: { if $0 == newCategoryTag { isNamingCategory = true } else { categoryID = $0 } }
+            )) {
                 Text("Don't change the Category").tag("")
                 ForEach(model.categories) { category in
                     Label(category.name, systemImage: category.iconName).tag(category.id)
                 }
+                Divider()
+                Text("New Category…").tag(newCategoryTag)
             }
+            .newCategoryPrompt(isPresented: $isNamingCategory) { categoryID = $0.id }
             TextField("Add Tags", text: $tagsText, prompt: Text("e.g. #recurring, #vacation-2026"))
             TextField("Show the merchant as", text: $renameTo, prompt: Text("Leave blank to keep the name"))
             Picker("Exclude from Spend", selection: $exclude) {

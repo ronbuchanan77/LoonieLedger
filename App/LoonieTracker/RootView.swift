@@ -15,6 +15,11 @@ struct RootView: View {
                 .frame(width: 244)
             Rectangle().fill(Theme.border).frame(width: 1)
             VStack(spacing: 0) {
+                if let offer = model.teachingOffer, model.importReviewRequest == nil {
+                    TeachingOfferBar(offer: offer)
+                        .padding(.horizontal, 16)
+                        .padding(.top, Theme.pagePadding) // clear of the hidden title bar
+                }
                 Group {
                     if let error = model.launchError {
                         ContentUnavailableView("Can't open LoonieTracker", systemImage: "exclamationmark.triangle", description: Text(error))
